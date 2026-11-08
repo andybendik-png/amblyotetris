@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PROFILE, adapt } from "../game/adaptation";
-import { DOC_MODE, PROFILE_FIELDS, docToPlayer, profileToDoc } from "./cloud";
+import { DEFAULT_PALETTE } from "../game/palette";
+import { DOC_MODE, PROFILE_FIELDS, docToPlayer, paletteToDoc, profileToDoc } from "./cloud";
 
 describe("cloud document mapping", () => {
   it("writes exactly the profile fields, never trial or entitlement fields", () => {
@@ -30,5 +31,14 @@ describe("cloud document mapping", () => {
     expect(p?.profile.speed).toBe(12);
     expect(p?.profile.fellowContrast).toBe(0.1);
     expect(p?.entitled).toBe(true);
+  });
+
+  it("maps the optional colors map, sanitizing bad values and keeping null overrides", () => {
+    expect(docToPlayer({ trialStartedAt: 5 })?.colors).toBeNull();
+    const c = docToPlayer({ trialStartedAt: 5, colors: { red: "#FF0000", cyan: "nope", piece: null, stack: "#00ff00" } })?.colors;
+    expect(c).toEqual({ ...DEFAULT_PALETTE, red: "#ff0000", stack: "#00ff00" });
+    const d = paletteToDoc({ ...DEFAULT_PALETTE, board: "#123456" });
+    expect(Object.keys(d).sort()).toEqual(["background", "board", "cyan", "piece", "red", "stack"]);
+    for (const v of Object.values(d)) expect(v === null || (typeof v === "string" && v.length <= 16)).toBe(true);
   });
 });

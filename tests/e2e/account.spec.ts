@@ -134,3 +134,30 @@ test("an email link opened without the remembered address asks to confirm it", a
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
 });
+
+test("colours sync to the account: local colours upload on sign-in and come back from the cloud", async ({ page, isMobile }) => {
+  const errors = watchConsole(page);
+  // Guest colours on this device before signing in.
+  await page.goto("/play/");
+  await page.getByTestId("color-board").fill("#404040");
+  const email = `colors-${isMobile ? "m" : "d"}@example.com`;
+  await signInWithEmailLink(page, email);
+  await expect(page.getByTestId("color-board")).toHaveValue("#404040");
+  await expect.poll(async () => (await listPlayers())[0]?.fields.colors?.mapValue?.fields.board?.stringValue).toBe("#404040");
+
+  // A change while signed in is written to the document.
+  await page.getByTestId("color-piece").fill("#00ff00");
+  await expect.poll(async () => (await listPlayers())[0]?.fields.colors?.mapValue?.fields.piece?.stringValue).toBe("#00ff00");
+  const [doc] = await listPlayers();
+  expect(doc.fields.colors.mapValue!.fields.stack).toEqual({ nullValue: null });
+
+  // A fresh device (no local colours) gets them back from the cloud.
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("amblyotetris.colors")) localStorage.removeItem(k);
+  });
+  await page.reload();
+  await expect(page.getByTestId("color-board")).toHaveValue("#404040");
+  await expect(page.getByTestId("color-piece")).toHaveValue("#00ff00");
+  await expectNoOverflow(page);
+  expect(errors).toEqual([]);
+});

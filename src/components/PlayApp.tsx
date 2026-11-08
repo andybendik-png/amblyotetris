@@ -13,6 +13,7 @@ import {
   pendingEmailLink,
   rememberedEmail,
   savePlayer,
+  savePlayerColors,
   sendEmailLink,
   signInWithGoogle,
   signOutUser,
@@ -60,16 +61,29 @@ export function PlayApp() {
   const trial: TrialStatus | null = player ? trialStatus(player.trialStartedAtMs, now, player.entitled) : null;
   const adaptive = !!user && !!trial?.adaptive;
 
-  // Colours: device-local, one set per signed-in user (guest set when signed out).
+  // Colours: saved locally (one set per signed-in user, guest set when signed out) and,
+  // when signed in, to the player document. Cloud colours win on sign-in; if the document
+  // has none yet, this device's colours are uploaded.
   const uid = user?.uid ?? null;
   useEffect(() => setPalette(loadPalette(uid)), [uid]);
+  const colorSync = useRef<number | undefined>(undefined);
   const changePalette = useCallback(
     (p: Palette) => {
       setPalette(p);
       savePalette(p, uid);
+      window.clearTimeout(colorSync.current);
+      if (fb && user && player) {
+        // Colour pickers fire continuously while dragging; write once they settle.
+        colorSync.current = window.setTimeout(() => {
+          savePlayerColors(fb.db, user, p).catch(() => {
+            /* kept locally; after the trial the shared rules refuse cloud writes */
+          });
+        }, 600);
+      }
     },
-    [uid],
+    [uid, fb, user, player],
   );
+  useEffect(() => () => window.clearTimeout(colorSync.current), []);
 
   // Local (guest) profile first, so play never waits on the network.
   useEffect(() => {
@@ -128,10 +142,17 @@ export function PlayApp() {
     }
     let cancelled = false;
     setBusy(true);
+    const localColors = loadPalette(user.uid);
     loadOrCreatePlayer(fb.db, user, loadProfile())
       .then((p) => {
         if (cancelled) return;
         setPlayer(p);
+        if (p.colors) {
+          setPalette(p.colors);
+          savePalette(p.colors, user.uid);
+        } else {
+          savePlayerColors(fb.db, user, localColors).catch(() => {});
+        }
         setProfile(p.profile);
         setNow(Date.now());
         setAuthError(null);

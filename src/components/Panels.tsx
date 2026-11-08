@@ -182,7 +182,7 @@ interface ColorProps {
   onChange: (p: Palette) => void;
 }
 
-/** Colour pickers for every game colour, saved on this device (per signed-in user). */
+/** Colour pickers for every game colour, saved on this device and, when signed in, to the account. */
 export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps) {
   const view = { ...profile, palette };
   const tint = pieceTint(profile);
@@ -199,7 +199,7 @@ export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps)
     <section className="panel colors-panel" aria-labelledby="colors-title" data-testid="colors">
       <h2 id="colors-title">Colours</h2>
       <p className="muted">
-        {signedIn ? "Saved on this device for your account." : "Saved on this device."} Falling piece and stack follow the{" "}
+        {signedIn ? "Saved to your account and this device." : "Saved on this device."} Falling piece and stack follow the{" "}
         {tint.piece} and {tint.stack} lens colours until you pick your own.
       </p>
       <div className="color-grid">

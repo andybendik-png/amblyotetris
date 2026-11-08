@@ -24,7 +24,7 @@ export const DEFAULT_PALETTE: Palette = {
 };
 
 export const PALETTE_KEY = "amblyotetris.colors.v1";
-/** Colours are device-local (the shared Firestore rules allow no extra fields); one entry per signed-in uid. */
+/** Local copy, one entry per signed-in uid; signed-in colours also sync to the player document. */
 export const paletteKey = (uid?: string | null) => (uid ? `${PALETTE_KEY}.${uid}` : PALETTE_KEY);
 
 const HEX = /^#[0-9a-f]{6}$/;

@@ -62,7 +62,14 @@ export async function latestOobLink(email: string): Promise<string> {
   return mine[mine.length - 1].oobLink;
 }
 
-type FsValue = { integerValue?: string; doubleValue?: number; timestampValue?: string; stringValue?: string };
+type FsValue = {
+  integerValue?: string;
+  doubleValue?: number;
+  timestampValue?: string;
+  stringValue?: string;
+  nullValue?: null;
+  mapValue?: { fields: Record<string, FsValue> };
+};
 
 /** Read every player document straight from the emulator (admin, bypasses rules). */
 export async function listPlayers(): Promise<{ id: string; fields: Record<string, FsValue> }[]> {

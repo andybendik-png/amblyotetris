@@ -6,6 +6,7 @@
  */
 import type { Profile } from "../game/adaptation";
 import { sanitizeProfile } from "../game/storage";
+import { sanitizePalette, type Palette } from "../game/palette";
 
 export const PLAYERS = "amblyotetrisPlayers";
 
@@ -44,6 +45,13 @@ export interface CloudPlayer {
   profile: Profile;
   trialStartedAtMs: number;
   entitled: boolean;
+  /** Saved colours, or null when the document has none yet. */
+  colors: Palette | null;
+}
+
+/** The optional `colors` map (shared rules: six keys, strings up to 16 chars, piece/stack may be null). */
+export function paletteToDoc(p: Palette): Palette {
+  return sanitizePalette(p);
 }
 
 /** Read a document's data. `trialStartedAt` may be a Firestore Timestamp, Date or ms number. */
@@ -55,5 +63,9 @@ export function docToPlayer(data: Record<string, unknown> | undefined | null): C
   else if (t instanceof Date) ms = t.getTime();
   else if (t && typeof t.toMillis === "function") ms = t.toMillis();
   if (ms === null || !Number.isFinite(ms)) return null;
-  return { profile: sanitizeProfile(data), trialStartedAtMs: ms, entitled: data.entitled === true };
+  return {
+    profile: sanitizeProfile(data),
+    trialStartedAtMs: ms, entitled: data.entitled === true,
+    colors: data.colors && typeof data.colors === "object" ? sanitizePalette(data.colors) : null,
+  };
 }

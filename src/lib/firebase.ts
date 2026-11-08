@@ -32,7 +32,8 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../game/adaptation";
-import { PLAYERS, docToPlayer, profileToDoc, type CloudPlayer } from "./cloud";
+import { PLAYERS, docToPlayer, paletteToDoc, profileToDoc, type CloudPlayer } from "./cloud";
+import type { Palette } from "../game/palette";
 
 export const EMULATOR_PROJECT = "demo-amblyotetris";
 export const EMAIL_KEY = "amblyotetris.emailForSignIn";
@@ -170,4 +171,9 @@ export async function loadOrCreatePlayer(db: Firestore, user: User, seed: Profil
 
 export async function savePlayer(db: Firestore, user: User, profile: Profile): Promise<void> {
   await updateDoc(doc(db, PLAYERS, user.uid), { ...profileToDoc(profile), updatedAt: serverTimestamp() });
+}
+
+/** Save only the colours (merged into the existing document). */
+export async function savePlayerColors(db: Firestore, user: User, colors: Palette): Promise<void> {
+  await updateDoc(doc(db, PLAYERS, user.uid), { colors: paletteToDoc(colors), updatedAt: serverTimestamp() });
 }
