@@ -14,7 +14,6 @@ export const PROFILE_FIELDS = [
   "speed",
   "complexity",
   "fellowContrast",
-  "mode",
   "weakEye",
   "redEye",
   "calibrated",
@@ -23,11 +22,18 @@ export const PROFILE_FIELDS = [
   "history",
 ] as const;
 
+/**
+ * The shared Firestore rules (deployed from the hub repo) require `mode` on every save.
+ * The game is glasses-only, so every save carries the one glasses value.
+ */
+export const DOC_MODE = "dichoptic";
+
 /** Plain-data profile fields for a Firestore write (sanitized, bounded). */
 export function profileToDoc(profile: Profile): Record<string, unknown> {
   const p = sanitizeProfile(profile);
   const out: Record<string, unknown> = {};
   for (const k of PROFILE_FIELDS) out[k] = p[k];
+  out.mode = DOC_MODE;
   // Firestore stores whole numbers as integers; keep the counters integral.
   out.bestScore = Math.round(p.bestScore);
   out.history = p.history.map((r) => ({ ...r, score: Math.round(r.score), lines: Math.round(r.lines) }));

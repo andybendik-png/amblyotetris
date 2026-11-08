@@ -97,6 +97,7 @@ describe("Game", () => {
     const rows = g.hardDrop();
     expect(g.lines).toBe(4);
     expect(g.score).toBe(rows * 2 + 800);
+    expect(g.lastClear).toEqual({ rows: [ROWS - 4, ROWS - 3, ROWS - 2, ROWS - 1], atMs: 0 });
     expect(g.board.slice((ROWS - 4) * COLS).every((c) => c === 0)).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { BOUNDS, DEFAULT_PROFILE, HISTORY_LIMIT, clamp, type Eye, type Mode, type Profile, type SessionRecord } from "./adaptation";
+import { BOUNDS, DEFAULT_PROFILE, HISTORY_LIMIT, clamp, type Eye, type Profile, type SessionRecord } from "./adaptation";
 
 export const STORAGE_KEY = "amblyotetris.profile.v1";
 
@@ -19,17 +19,15 @@ function browserStore(): KeyValueStore | null {
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v, min, max) : fallback;
 const isEye = (v: unknown): v is Eye => v === "left" || v === "right";
-const isMode = (v: unknown): v is Mode => v === "ordinary" || v === "dichoptic";
 
 function sanitizeRecord(r: unknown): SessionRecord | null {
   if (!r || typeof r !== "object") return null;
   const o = r as Record<string, unknown>;
-  if (typeof o.at !== "string" || !isMode(o.mode)) return null;
+  if (typeof o.at !== "string") return null;
   const verdict = o.verdict === "good" || o.verdict === "steady" || o.verdict === "tough" ? o.verdict : null;
   if (!verdict) return null;
   return {
     at: o.at,
-    mode: o.mode,
     speed: num(o.speed, DEFAULT_PROFILE.speed, BOUNDS.speed.min, BOUNDS.speed.max),
     complexity: num(o.complexity, DEFAULT_PROFILE.complexity, BOUNDS.complexity.min, BOUNDS.complexity.max),
     fellowContrast: num(o.fellowContrast, DEFAULT_PROFILE.fellowContrast, BOUNDS.fellowContrast.min, BOUNDS.fellowContrast.max),
@@ -55,7 +53,6 @@ export function sanitizeProfile(raw: unknown): Profile {
     complexity: Math.round(num(o.complexity, DEFAULT_PROFILE.complexity, BOUNDS.complexity.min, BOUNDS.complexity.max)),
     fellowContrast:
       Math.round(num(o.fellowContrast, DEFAULT_PROFILE.fellowContrast, BOUNDS.fellowContrast.min, BOUNDS.fellowContrast.max) * 100) / 100,
-    mode: isMode(o.mode) ? o.mode : DEFAULT_PROFILE.mode,
     weakEye: isEye(o.weakEye) ? o.weakEye : DEFAULT_PROFILE.weakEye,
     redEye: isEye(o.redEye) ? o.redEye : DEFAULT_PROFILE.redEye,
     calibrated: o.calibrated === true,

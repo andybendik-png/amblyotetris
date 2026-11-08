@@ -65,8 +65,6 @@ export type EndReason = "topout" | "time";
 export interface GameSnapshot {
   board: number[];
   active: ActivePiece | null;
-  ghostY: number | null;
-  queue: PieceType[];
   status: GameStatus;
   endReason: EndReason | null;
   score: number;
@@ -90,6 +88,8 @@ export class Game {
   lines = 0;
   pieces = 0;
   elapsedMs = 0;
+  /** Board rows (pre-collapse indices) removed by the most recent line clear, and when. */
+  lastClear: { rows: number[]; atMs: number } | null = null;
   /** Bumped on any state change so renderers can skip redundant frames. */
   version = 0;
 
@@ -301,6 +301,11 @@ export class Game {
   }
 
   private clearLines(): number {
+    const rows: number[] = [];
+    for (let y = 0; y < ROWS; y++) {
+      if (this.board.subarray(y * COLS, y * COLS + COLS).every((c) => c !== 0)) rows.push(y);
+    }
+    if (rows.length) this.lastClear = { rows, atMs: this.elapsedMs };
     let cleared = 0;
     for (let y = ROWS - 1; y >= 0; y--) {
       let full = true;
@@ -324,8 +329,6 @@ export class Game {
     return {
       board: Array.from(this.board),
       active: this.active ? { ...this.active } : null,
-      ghostY: this.ghostY(),
-      queue: [...this.queue],
       status: this.status,
       endReason: this.endReason,
       score: this.score,

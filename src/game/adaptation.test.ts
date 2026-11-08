@@ -5,7 +5,6 @@ const ROUND = 180_000;
 
 function result(p: Profile, over: Partial<GameResult> = {}): GameResult {
   return {
-    mode: p.mode,
     speed: p.speed,
     complexity: p.complexity,
     fellowContrast: p.fellowContrast,
@@ -56,8 +55,8 @@ describe("evaluate", () => {
 });
 
 describe("adapt", () => {
-  it("a good dichoptic game makes speed, piece mix and eye balance harder", () => {
-    const p = profile({ mode: "dichoptic" });
+  it("a good game makes speed, piece mix and eye balance harder", () => {
+    const p = profile();
     const { next, changes } = adapt(p, goodGame(p));
     expect(next.speed).toBe(p.speed + 1);
     expect(next.complexity).toBe(p.complexity + 1);
@@ -65,8 +64,8 @@ describe("adapt", () => {
     expect(changes.every((c) => c.to > c.from)).toBe(true);
   });
 
-  it("a bad dichoptic game makes all three easier", () => {
-    const p = profile({ mode: "dichoptic" });
+  it("a bad game makes all three easier", () => {
+    const p = profile();
     const { next } = adapt(p, badGame(p));
     expect(next.speed).toBe(p.speed - 1);
     expect(next.complexity).toBe(p.complexity - 1);
@@ -74,7 +73,7 @@ describe("adapt", () => {
   });
 
   it("a steady game holds everything", () => {
-    const p = profile({ mode: "dichoptic" });
+    const p = profile();
     const { next, changes } = adapt(p, result(p, { lines: 5 }));
     expect(next.speed).toBe(p.speed);
     expect(next.complexity).toBe(p.complexity);
@@ -82,15 +81,8 @@ describe("adapt", () => {
     expect(changes.every((c) => c.to === c.from && !c.atBound)).toBe(true);
   });
 
-  it("ordinary games never change the eye balance", () => {
-    const p = profile({ mode: "ordinary", fellowContrast: 0.4 });
-    expect(adapt(p, goodGame(p)).next.fellowContrast).toBe(0.4);
-    expect(adapt(p, badGame(p)).next.fellowContrast).toBe(0.4);
-    expect(adapt(p, goodGame(p)).changes.map((c) => c.key)).not.toContain("fellowContrast");
-  });
-
   it("stays within the upper bounds after many good games", () => {
-    let p = profile({ mode: "dichoptic" });
+    let p = profile();
     for (let i = 0; i < 50; i++) p = adapt(p, goodGame(p)).next;
     expect(p.speed).toBe(BOUNDS.speed.max);
     expect(p.complexity).toBe(BOUNDS.complexity.max);
@@ -100,7 +92,7 @@ describe("adapt", () => {
   });
 
   it("stays within the lower bounds after many bad games", () => {
-    let p = profile({ mode: "dichoptic" });
+    let p = profile();
     for (let i = 0; i < 50; i++) p = adapt(p, badGame(p)).next;
     expect(p.speed).toBe(BOUNDS.speed.min);
     expect(p.complexity).toBe(BOUNDS.complexity.min);
@@ -117,7 +109,7 @@ describe("adapt", () => {
   });
 
   it("does not mutate the input profile", () => {
-    const p = profile({ mode: "dichoptic" });
+    const p = profile();
     const copy = JSON.parse(JSON.stringify(p));
     adapt(p, goodGame(p));
     expect(p).toEqual(copy);
@@ -126,14 +118,14 @@ describe("adapt", () => {
 
 describe("applyResult", () => {
   it("adaptive play moves the settings like adapt()", () => {
-    const p = profile({ mode: "dichoptic" });
+    const p = profile();
     const a = applyResult(p, goodGame(p), true);
     expect(a.next.speed).toBe(p.speed + 1);
     expect(a.changes.length).toBe(3);
   });
 
   it("non-adaptive play keeps the chosen settings but records the game", () => {
-    const p = profile({ mode: "dichoptic", speed: 7, complexity: 4, fellowContrast: 0.35 });
+    const p = profile({ speed: 7, complexity: 4, fellowContrast: 0.35 });
     for (const r of [goodGame(p, { score: 5000 }), badGame(p)]) {
       const a = applyResult(p, r, false);
       expect(a.changes).toEqual([]);
@@ -147,7 +139,7 @@ describe("applyResult", () => {
 
 describe("adaptive sessions over time", () => {
   it("alternating results never leave the tested bounds for speed, contrast and pieces", () => {
-    let p = profile({ mode: "dichoptic" });
+    let p = profile();
     let seed = 7;
     for (let i = 0; i < 500; i++) {
       seed = (seed * 1103515245 + 12345) % 2 ** 31;
@@ -164,7 +156,7 @@ describe("adaptive sessions over time", () => {
   });
 
   it("each session moves every setting by at most one step", () => {
-    const p = profile({ mode: "dichoptic", speed: 6, complexity: 3, fellowContrast: 0.6 });
+    const p = profile({ speed: 6, complexity: 3, fellowContrast: 0.6 });
     for (const g of [goodGame(p), badGame(p)]) {
       const n = adapt(p, g).next;
       expect(Math.abs(n.speed - p.speed)).toBe(BOUNDS.speed.step);

@@ -1,7 +1,7 @@
 "use client";
 import { BOUNDS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
-import { channelColor, eyeChannels } from "@/game/render";
+import { pieceColor, pieceTint, stackColor } from "@/game/render";
 import { TRIAL_DAYS, type TrialStatus } from "@/lib/trial";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -72,10 +72,7 @@ interface SetupProps {
 
 export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps) {
   const set = (patch: Partial<Profile>) => onChange({ ...profile, ...patch });
-  const dich = profile.mode === "dichoptic";
-  const ch = eyeChannels(profile.weakEye, profile.redEye);
-  const weakColour = ch.weak === "red" ? "red" : "cyan";
-  const fellowColour = ch.fellow === "red" ? "red" : "cyan";
+  const tint = pieceTint(profile);
 
   return (
     <section className="panel" aria-labelledby="setup-title" data-testid="setup">
@@ -87,48 +84,33 @@ export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps)
       </p>
 
       <Seg
-        id="mode-label"
-        label="Display"
-        value={profile.mode}
+        id="weak-label"
+        label="Weaker eye"
+        value={profile.weakEye}
         options={[
-          ["dichoptic", "With red/cyan glasses"],
-          ["ordinary", "Without glasses"],
+          ["left", "Left"],
+          ["right", "Right"],
         ]}
-        onChange={(mode) => set({ mode })}
+        onChange={(weakEye) => set({ weakEye })}
       />
-
-      {dich && (
-        <>
-          <Seg
-            id="weak-label"
-            label="Weaker eye"
-            value={profile.weakEye}
-            options={[
-              ["left", "Left"],
-              ["right", "Right"],
-            ]}
-            onChange={(weakEye) => set({ weakEye })}
-          />
-          <Seg
-            id="red-label"
-            label="Red lens is over"
-            value={profile.redEye}
-            options={[
-              ["left", "Left eye"],
-              ["right", "Right eye"],
-            ]}
-            onChange={(redEye) => set({ redEye })}
-          />
-          <div className="glasses-check" data-testid="glasses-check">
-            <span style={{ background: channelColor(ch.weak, 1) }} aria-hidden="true" />
-            <span style={{ background: channelColor(ch.fellow, 1) }} aria-hidden="true" />
-            <p>
-              Glasses check: with only your {eyeName(profile.weakEye)} eye open, the {weakColour} square stays bright and the{" "}
-              {fellowColour} square almost disappears. If it is the other way round, switch “Red lens is over”.
-            </p>
-          </div>
-        </>
-      )}
+      <Seg
+        id="red-label"
+        label="Red lens is over"
+        value={profile.redEye}
+        options={[
+          ["left", "Left eye"],
+          ["right", "Right eye"],
+        ]}
+        onChange={(redEye) => set({ redEye })}
+      />
+      <div className="glasses-check" data-testid="glasses-check">
+        <span style={{ background: pieceColor(profile) }} aria-hidden="true" />
+        <span style={{ background: stackColor(profile, 1) }} aria-hidden="true" />
+        <p>
+          Glasses check: with only your {eyeName(profile.weakEye)} eye open, the {tint.piece} square stays dark and the{" "}
+          {tint.stack} square fades into the grey. If it is the other way round, switch “Red lens is over”.
+        </p>
+      </div>
 
       {adaptive ? (
         <div className="stats" data-testid="adaptive-settings">
@@ -142,7 +124,7 @@ export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps)
           </div>
           <div className="stat">
             <span className="stat-label">Eye balance</span>
-            <span className="stat-value">{dich ? pct(profile.fellowContrast) : "n/a"}</span>
+            <span className="stat-value">{pct(profile.fellowContrast)}</span>
           </div>
         </div>
       ) : (
@@ -167,18 +149,16 @@ export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps)
             display={COMPLEXITY_LABELS[profile.complexity]}
             onChange={(complexity) => set({ complexity })}
           />
-          {dich && (
-            <Slider
-              id="balance"
-              label="Eye balance (stronger eye's contrast)"
-              value={profile.fellowContrast}
-              min={BOUNDS.fellowContrast.min}
-              max={BOUNDS.fellowContrast.max}
-              step={BOUNDS.fellowContrast.step}
-              display={pct(profile.fellowContrast)}
-              onChange={(v) => set({ fellowContrast: Math.round(v * 100) / 100 })}
-            />
-          )}
+          <Slider
+            id="balance"
+            label="Eye balance (stronger eye's contrast)"
+            value={profile.fellowContrast}
+            min={BOUNDS.fellowContrast.min}
+            max={BOUNDS.fellowContrast.max}
+            step={BOUNDS.fellowContrast.step}
+            display={pct(profile.fellowContrast)}
+            onChange={(v) => set({ fellowContrast: Math.round(v * 100) / 100 })}
+          />
         </>
       )}
 

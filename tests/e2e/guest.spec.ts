@@ -37,11 +37,11 @@ test.describe("guest play", () => {
     await expectNoOverflow(page);
     await expectNoPlaceholders(page);
 
-    // Glasses mode shows the per-eye check; manual sliders for guests.
-    await page.getByRole("button", { name: "With red/cyan glasses" }).click();
-    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the red square stays bright");
+    // Glasses only: no display toggle; the per-eye check follows the lens setting; manual sliders for guests.
+    await expect(page.getByRole("button", { name: /Without glasses/ })).toHaveCount(0);
+    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the cyan square stays dark");
     await page.getByRole("button", { name: "Right eye" }).click();
-    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the cyan square stays bright");
+    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the red square stays dark");
     await page.getByLabel("Speed").fill("5");
     await expect(page.getByTestId("speed-value")).toHaveText("Level 5");
     await expectNoOverflow(page);
@@ -76,7 +76,8 @@ test.describe("guest play", () => {
 
     // Guest settings are not adapted, and persist locally across a reload.
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("amblyotetris.profile.v1")!));
-    expect(stored).toMatchObject({ speed: 5, mode: "dichoptic", redEye: "right", gamesPlayed: 1 });
+    expect(stored).toMatchObject({ speed: 5, redEye: "right", gamesPlayed: 1 });
+    expect(stored).not.toHaveProperty("mode");
     await page.reload();
     await expect(page.getByTestId("speed-value")).toHaveText("Level 5");
     expect(errors).toEqual([]);

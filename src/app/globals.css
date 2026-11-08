@@ -198,7 +198,6 @@ p {
   width: 100%;
   max-width: 340px;
   height: auto;
-  border-radius: 16px;
   box-shadow: var(--shadow);
 }
 
@@ -490,7 +489,8 @@ p {
   margin-top: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: #000;
+  border: 2px solid #000;
+  background: rgb(232, 232, 232);
 }
 .glasses-check span {
   width: 36px;
@@ -498,7 +498,7 @@ p {
   flex: none;
 }
 .glasses-check p {
-  color: #d9d9d9;
+  color: var(--ink);
   font-size: 14px;
 }
 .form-row {
@@ -575,122 +575,152 @@ p {
   flex: 1 1 180px;
 }
 
-/* Game */
-.game {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
+/* Game: full-screen grey stage, as in the reference build */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100dvh;
+  padding: 8px;
+  overflow: hidden;
+  color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
+  touch-action: none;
 }
-.game.dark {
-  background: #000;
-  color: #e8e8e8;
-}
-.game-layout {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  justify-content: center;
-  width: 100%;
-}
-.board-canvas {
-  display: block;
-  width: min(58vw, 36vh, 320px);
-  height: auto;
-  aspect-ratio: 1 / 2;
-  border-radius: 6px;
-}
-.side {
+.stage-side {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 112px;
-  flex: none;
+  gap: 8px;
+  width: max-content;
+  max-width: 250px;
 }
-.side .hud-item {
-  border-radius: 10px;
-  padding: 8px 10px;
-  background: rgba(127, 127, 127, 0.1);
+.stage-score {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.2vh, 2.4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
-.hud-label {
-  display: block;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.7;
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.hud-value {
-  display: block;
-  font: 700 17px/1.25 var(--mono);
+.stage-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: 800 1rem/1 var(--font);
+  cursor: pointer;
 }
-.preview-canvas {
+.stage-btn:hover {
+  background: #d4d4d4;
+}
+.stage-btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.stage-ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.stage-keys {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stage-play {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+.stage-well {
+  position: relative;
+  width: min(100cqw, 50cqh);
+  height: min(100cqh, 200cqw);
+  border: 2px solid #000;
+  line-height: 0;
+  touch-action: none;
+}
+.stage-well canvas {
   display: block;
   width: 100%;
-  height: 110px;
-  border-radius: 6px;
+  height: 100%;
 }
-.touch-pad {
-  display: grid;
+.stage-touch {
+  display: none;
   grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  width: 100%;
-  max-width: 420px;
-  padding: 0 4px;
+  justify-self: center;
+  width: min(560px, 100%);
 }
-.touch-pad button {
-  min-height: 56px;
-  border-radius: 12px;
-  border: 1px solid rgba(127, 127, 127, 0.35);
-  background: rgba(127, 127, 127, 0.12);
-  color: inherit;
-  font: 600 20px/1 var(--font);
+.stage-touch button {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
   touch-action: none;
   cursor: pointer;
 }
-.game-bar {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  max-width: 420px;
-  justify-content: space-between;
-  align-items: center;
+.stage-touch button:active,
+.stage-touch button[data-held="true"] {
+  background: var(--ink);
+  color: #fff;
 }
-.game-bar .btn {
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: 14px;
-}
-.game.dark .btn-secondary {
-  background: #1b1b1b;
-  color: #e8e8e8;
-  border-color: #3a3a3a;
-}
-.keys-hint {
-  font-size: 13px;
-  opacity: 0.7;
-  text-align: center;
-}
-.paused-note {
-  font-weight: 600;
-}
-@media (pointer: fine) and (min-width: 900px) {
-  .touch-pad {
+@media (max-width: 760px), (pointer: coarse) {
+  .stage {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+  .stage-side {
+    position: static;
+    flex-flow: row wrap;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: none;
+  }
+  .stage-keys {
     display: none;
   }
-}
-@media (max-width: 899px) {
-  .keys-hint {
-    display: none;
-  }
-}
-@media (max-width: 420px) {
-  .side {
-    width: 92px;
-  }
-  .hud-value {
-    font-size: 15px;
+  .stage-touch {
+    display: grid;
   }
 }

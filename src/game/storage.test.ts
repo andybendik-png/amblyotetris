@@ -20,9 +20,9 @@ describe("storage", () => {
 
   it("round-trips a profile across sessions", () => {
     const store = memoryStore();
-    const p: Profile = { ...DEFAULT_PROFILE, mode: "dichoptic", history: [] };
+    const p: Profile = { ...DEFAULT_PROFILE, history: [] };
     const { next } = adapt(p, {
-      mode: "dichoptic", speed: p.speed, complexity: p.complexity, fellowContrast: p.fellowContrast,
+      speed: p.speed, complexity: p.complexity, fellowContrast: p.fellowContrast,
       score: 4200, lines: 20, elapsedMs: 180_000, roundMs: 180_000, toppedOut: false,
     });
     expect(saveProfile(next, store)).toBe(true);
@@ -36,22 +36,27 @@ describe("storage", () => {
   });
 
   it("clamps out-of-range and wrong-typed values", () => {
-    const p = sanitizeProfile({ speed: 999, complexity: -4, fellowContrast: 7, mode: "nope", weakEye: 3, history: "x" });
+    const p = sanitizeProfile({ speed: 999, complexity: -4, fellowContrast: 7, weakEye: 3, history: "x" });
     expect(p.speed).toBe(BOUNDS.speed.max);
     expect(p.complexity).toBe(BOUNDS.complexity.min);
     expect(p.fellowContrast).toBe(BOUNDS.fellowContrast.max);
-    expect(p.mode).toBe("ordinary");
     expect(p.weakEye).toBe("left");
     expect(p.history).toEqual([]);
+  });
+
+  it("drops the old display-mode field from earlier saves", () => {
+    const p = sanitizeProfile({ ...DEFAULT_PROFILE, mode: "ordinary", history: [{ at: "2026-11-08T00:00:00.000Z", mode: "ordinary", verdict: "good" }] });
+    expect(p).not.toHaveProperty("mode");
+    expect(p.history[0]).not.toHaveProperty("mode");
   });
 
   it("drops invalid history records", () => {
     const p = sanitizeProfile({
       history: [
-        { at: "2026-11-08T00:00:00.000Z", mode: "ordinary", verdict: "good", speed: 3, complexity: 2, fellowContrast: 0.5, score: 1, lines: 1, elapsedMs: 1, toppedOut: false, performance: 0.9 },
-        { at: 5, mode: "ordinary", verdict: "good" },
+        { at: "2026-11-08T00:00:00.000Z", verdict: "good", speed: 3, complexity: 2, fellowContrast: 0.5, score: 1, lines: 1, elapsedMs: 1, toppedOut: false, performance: 0.9 },
+        { at: 5, verdict: "good" },
         null,
-        { at: "x", mode: "ordinary", verdict: "amazing" },
+        { at: "x", verdict: "amazing" },
       ],
     });
     expect(p.history).toHaveLength(1);

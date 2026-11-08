@@ -1,8 +1,8 @@
 # Amblyotetris: notes
 
 Tetris for red/cyan glasses. The falling piece (and its ghost) is drawn for the weaker eye at full
-contrast; the stack is drawn for the stronger eye at an adjustable contrast ("eye balance"). There is
-also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history/chats/08cd56a9-…txt`
+contrast; the stack is drawn for the stronger eye at an adjustable contrast ("eye balance"). Glasses only:
+solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source idea: `/workspace/grok-history/chats/08cd56a9-…txt`
 (no 3D-Tetris chat `3138f261` exists on the box). Tetris only, no flashcards, no medical claims or disclaimers.
 
 ## Product
@@ -16,7 +16,7 @@ also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history
 ## Adaptive rule (`src/game/adaptation.ts`)
 - performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (speed − 1).
 - Good (≥ 0.85, no top-out) → every setting one step harder. Tough (< 0.5, or top-out before half the round)
-  → one step easier. Otherwise hold. Eye balance only adapts in glasses mode.
+  → one step easier. Otherwise hold.
 - Bounds: speed 1–12 (step 1), piece mix 1–5 (Gentle…Expert), stronger-eye contrast 0.10–1.00 (step 0.05).
   Same bounds are enforced in Firestore rules.
 
@@ -24,7 +24,8 @@ also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history
 - Project `andrius-apps`. No keys in the repo or bundle: on Hosting the app reads `/__/firebase/init.json`.
   On localhost it uses emulators under the offline project `demo-amblyotetris`
   (Auth 127.0.0.1:9199, Firestore 127.0.0.1:8180; 8080/9099 are used by another project's emulators on this box).
-- Data: `amblyotetrisPlayers/{uid}` only. `trialStartedAt` = server timestamp on create, immutable;
+- Data: `amblyotetrisPlayers/{uid}` only. The shared rules require a `mode` field; the client always writes
+  `mode: "dichoptic"` (`DOC_MODE` in `src/lib/cloud.ts`) so the rules did not change. `trialStartedAt` = server timestamp on create, immutable;
   `entitled` can only be set by an admin (bypassing rules). Saves are rejected by rules after 7 days unless entitled.
 - Rules: `firestore.rules` = hub/quire rules verbatim + the block in `firebase/amblyotetris.rules.snippet`.
   The rules test fails if any line of `../hub/firestore.rules` is missing from the staged file.
@@ -32,14 +33,14 @@ also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history
 
 ## Verification (2026-11-08)
 - `npm run typecheck`: pass.
-- `npm test`: 59 unit tests pass (engine, adaptation incl. 500-session bounds walk, storage, trial, cloud mapping,
+- `npm test`: 63 unit tests pass (engine, adaptation incl. 500-session bounds walk, storage, render colours, trial, cloud mapping,
   auth-setup planning).
 - `npm run test:rules`: 10 tests pass on the real Firestore emulator (own-doc isolation, no backdating,
   no self-entitlement, field bounds, 7-day cut-off, entitled after trial, no delete, hub owner tree intact).
 - `npm run build`: static export to `out/`.
-- `npm run e2e:emu`: 15 Playwright tests pass headless at 390×844 and 1280×800, against the real Auth +
+- `npm run e2e:emu`: 17 Playwright tests pass headless at 390×844 and 1280×800, against the real Auth +
   Firestore emulators: landing (CTA above the fold, no overflow, no placeholder text, no console errors),
-  404, guest play (glasses check, sliders, pause, hard drop, top-out, local persistence), keyboard,
+  404, guest play (glasses check, piece moves and a row clears via a canvas-reading bot, sliders, pause, hard drop, top-out, local persistence), keyboard,
   email-link sign-in → trial badge → tough round adapts 3→2 / Relaxed→Gentle / 50%→45% → saved in
   Firestore → restored in a fresh session, email-link confirm on another device, trial backdated
   past 7 days → paywall → free play with no cloud write, Google sign-in via the emulator popup.

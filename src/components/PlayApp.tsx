@@ -188,22 +188,19 @@ export function PlayApp() {
     window.setTimeout(() => document.getElementById("account")?.scrollIntoView({ block: "start" }), 30);
   };
 
-  const dark = view === "game" && profile.mode === "dichoptic";
+  if (view === "game") {
+    return <GameBoard key={roundKey} profile={profile} onEnd={onEnd} onQuit={() => setView("setup")} />;
+  }
 
   return (
-    <div className="play-shell" style={dark ? { background: "#000", color: "#e8e8e8" } : undefined}>
+    <div className="play-shell">
       <div className="wrap">
-        {view !== "game" && (
-          <SiteHeader>
-            <Link href="/">About</Link>
-          </SiteHeader>
-        )}
+        <SiteHeader>
+          <Link href="/">About</Link>
+        </SiteHeader>
       </div>
       <main className="play-main">
         <div className="wrap">
-          {view === "game" && (
-            <GameBoard key={roundKey} profile={profile} onEnd={onEnd} onQuit={() => setView("setup")} />
-          )}
           {view === "paywall" && trial && <Paywall profile={profile} trial={trial} onFreePlay={() => setView("setup")} />}
           {(view === "setup" || view === "result") && (
             <div className="setup-grid">

@@ -42,7 +42,6 @@ test("email link sign-in starts the 7-day trial and progress adapts and syncs", 
   expect(doc.fields.speed.integerValue).toBe("3");
   expect(doc.fields.trialStartedAt.timestampValue).toBeTruthy();
 
-  await page.getByRole("button", { name: "With red/cyan glasses" }).click();
   await page.getByTestId("start").click();
   await topOut(page, isMobile);
   await expect(page.getByTestId("verdict")).toHaveText("Tough round");

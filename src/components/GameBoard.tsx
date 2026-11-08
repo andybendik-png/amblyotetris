@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Game, type GameSnapshot } from "@/game/engine";
+import { Game } from "@/game/engine";
 import type { GameResult, Profile } from "@/game/adaptation";
-import { drawBoard, drawPreview, type ViewOptions } from "@/game/render";
+import { CLEAR_FLASH_MS, drawBoard, FIELD_COLOR, type ViewOptions } from "@/game/render";
 
 interface Props {
   profile: Profile;
@@ -13,33 +13,59 @@ interface Props {
 interface Hud {
   score: number;
   lines: number;
-  level: number;
   leftMs: number;
   paused: boolean;
 }
+
+/** Delayed auto shift and auto repeat for held left/right, and the soft-drop repeat rate. */
+const DAS_MS = 170;
+const ARR_MS = 33;
+const SOFT_MS = 33;
 
 const fmt = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-type Action = "left" | "right" | "down" | "rotate" | "rotateBack" | "drop";
+type Hold = "left" | "right" | "soft";
+type Tap = "cw" | "ccw" | "hard";
+
+const HOLD_KEYS: Record<string, Hold> = {
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+  ArrowDown: "soft",
+  KeyS: "soft",
+};
+const TAP_KEYS: Record<string, Tap> = { ArrowUp: "cw", KeyW: "cw", KeyX: "cw", KeyZ: "ccw", Space: "hard" };
+
+const Icon = ({ d }: { d: string[] }) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {d.map((p) => (
+      <path key={p} d={p} />
+    ))}
+  </svg>
+);
+
+const TOUCH: { label: string; d: string[]; hold?: Hold; tap?: Tap }[] = [
+  { label: "Move left", d: ["m15 18-6-6 6-6"], hold: "left" },
+  { label: "Move right", d: ["m9 18 6-6-6-6"], hold: "right" },
+  { label: "Rotate", d: ["M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", "M21 3v5h-5"], tap: "cw" },
+  { label: "Soft drop", d: ["m6 9 6 6 6-6"], hold: "soft" },
+  { label: "Hard drop", d: ["m7 6 5 5 5-5", "m7 13 5 5 5-5"], tap: "hard" },
+];
 
 export function GameBoard({ profile, onEnd, onQuit }: Props) {
   const boardRef = useRef<HTMLCanvasElement>(null);
-  const previewRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<Game | null>(null);
   const endedRef = useRef(false);
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
-  const [hud, setHud] = useState<Hud>({ score: 0, lines: 0, level: profile.speed, leftMs: 0, paused: false });
+  const [hud, setHud] = useState<Hud>({ score: 0, lines: 0, leftMs: 0, paused: false });
+  const [held, setHeld] = useState<Hold | null>(null);
 
-  const view: ViewOptions = {
-    mode: profile.mode,
-    weakEye: profile.weakEye,
-    redEye: profile.redEye,
-    fellowContrast: profile.fellowContrast,
-  };
+  const view: ViewOptions = { weakEye: profile.weakEye, redEye: profile.redEye, fellowContrast: profile.fellowContrast };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -47,56 +73,108 @@ export function GameBoard({ profile, onEnd, onQuit }: Props) {
     gameRef.current = new Game({ startLevel: profile.speed, complexity: profile.complexity });
   }
 
-  const act = useCallback((a: Action) => {
-    const g = gameRef.current;
-    if (!g || g.status !== "playing") return;
-    if (a === "left") g.moveLeft();
-    else if (a === "right") g.moveRight();
-    else if (a === "down") g.softDrop();
-    else if (a === "rotate") g.rotate(1);
-    else if (a === "rotateBack") g.rotate(-1);
+  // Held inputs from keyboard (by key code) and touch buttons, plus the repeat clocks.
+  const keysDown = useRef(new Set<string>());
+  const touchDown = useRef(new Set<Hold>());
+  const das = useRef({ dir: 0, t: 0, soft: false, softT: 0 });
+
+  const isHeld = (h: Hold) =>
+    touchDown.current.has(h) || [...keysDown.current].some((code) => HOLD_KEYS[code] === h);
+
+  /** Apply newly pressed holds at once; the frame loop handles the repeats. */
+  const syncHolds = useCallback(() => {
+    const g = gameRef.current!;
+    const left = isHeld("left");
+    const right = isHeld("right");
+    const dir = left === right ? 0 : left ? -1 : 1;
+    const d = das.current;
+    if (dir !== d.dir) {
+      d.dir = dir;
+      d.t = DAS_MS;
+      if (dir < 0) g.moveLeft();
+      else if (dir > 0) g.moveRight();
+    }
+    const soft = isHeld("soft");
+    if (soft && !d.soft) {
+      d.softT = SOFT_MS;
+      g.softDrop();
+    }
+    d.soft = soft;
+  }, []);
+
+  const tap = useCallback((t: Tap) => {
+    const g = gameRef.current!;
+    if (t === "cw") g.rotate(1);
+    else if (t === "ccw") g.rotate(-1);
     else g.hardDrop();
   }, []);
 
   const togglePause = useCallback(() => {
-    const g = gameRef.current;
-    if (!g) return;
+    const g = gameRef.current!;
     if (g.status === "playing") g.pause();
     else if (g.status === "paused") g.resume();
   }, []);
 
-  // Main loop
+  const releaseAll = useCallback(() => {
+    keysDown.current.clear();
+    touchDown.current.clear();
+    setHeld(null);
+    syncHolds();
+  }, [syncHolds]);
+
+  // Main loop: repeats, gravity, drawing.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
     let drawn = -1;
+    let flashing = false;
     let hudAt = 0;
+    let hudVersion = -1;
     const frame = (t: number) => {
       const g = gameRef.current!;
       const dt = Math.min(100, t - last);
       last = t;
-      g.tick(dt);
-      const s: GameSnapshot | null = g.version !== drawn ? g.snapshot() : null;
-      if (s && boardRef.current && previewRef.current) {
-        drawBoard(boardRef.current, s, viewRef.current);
-        drawPreview(previewRef.current, s.queue, viewRef.current, 2);
-        drawn = g.version;
+      const d = das.current;
+      if (g.status === "playing") {
+        if (d.dir !== 0) {
+          d.t -= dt;
+          while (d.t <= 0) {
+            if (!(d.dir < 0 ? g.moveLeft() : g.moveRight())) {
+              d.t = 0;
+              break;
+            }
+            d.t += ARR_MS;
+          }
+        }
+        if (d.soft) {
+          d.softT -= dt;
+          while (d.softT <= 0) {
+            if (!g.softDrop()) {
+              d.softT = 0;
+              break;
+            }
+            d.softT += SOFT_MS;
+          }
+        }
       }
-      if (t - hudAt > 200 || s) {
+      g.tick(dt);
+      const clear = g.lastClear;
+      const flashNow = !!clear && g.elapsedMs - clear.atMs < CLEAR_FLASH_MS;
+      if (boardRef.current && (g.version !== drawn || flashNow || flashing)) {
+        drawBoard(boardRef.current, g.snapshot(), viewRef.current, clear);
+        drawn = g.version;
+        flashing = flashNow;
+      }
+      if (t - hudAt > 200 || g.version !== hudVersion) {
         hudAt = t;
-        setHud({
-          score: g.score,
-          lines: g.lines,
-          level: g.level,
-          leftMs: g.config.roundMs - g.elapsedMs,
-          paused: g.status === "paused",
-        });
+        hudVersion = g.version;
+        setHud({ score: g.score, lines: g.lines, leftMs: g.config.roundMs - g.elapsedMs, paused: g.status === "paused" });
       }
       if (g.status === "over") {
+        setHud({ score: g.score, lines: g.lines, leftMs: g.config.roundMs - g.elapsedMs, paused: false });
         if (!endedRef.current) {
           endedRef.current = true;
           onEndRef.current({
-            mode: viewRef.current.mode,
             speed: g.config.startLevel,
             complexity: g.config.complexity,
             fellowContrast: viewRef.current.fellowContrast,
@@ -122,128 +200,107 @@ export function GameBoard({ profile, onEnd, onQuit }: Props) {
     };
   }, []);
 
-  // Keyboard
+  // Keyboard: arrows or WASD, Up/W/X rotate, Z rotate back, Space hard drop, P/Esc pause.
   useEffect(() => {
-    const map: Record<string, Action> = {
-      ArrowLeft: "left",
-      ArrowRight: "right",
-      ArrowDown: "down",
-      ArrowUp: "rotate",
-      KeyX: "rotate",
-      KeyZ: "rotateBack",
-      Space: "drop",
-    };
-    const onKey = (e: KeyboardEvent) => {
+    const down = (e: KeyboardEvent) => {
       if (e.code === "KeyP" || e.code === "Escape") {
         e.preventDefault();
         if (!e.repeat) togglePause();
         return;
       }
-      const a = map[e.code];
-      if (!a) return;
+      const hold = HOLD_KEYS[e.code];
+      const t = TAP_KEYS[e.code];
+      if (!hold && !t) return;
       e.preventDefault();
-      if (e.repeat && (a === "rotate" || a === "rotateBack" || a === "drop")) return;
-      act(a);
+      if (e.repeat) return;
+      if (hold) {
+        keysDown.current.add(e.code);
+        syncHolds();
+      } else tap(t);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [act, togglePause]);
-
-  // Pause when the tab is hidden.
-  useEffect(() => {
-    const onVis = () => {
-      if (document.hidden) gameRef.current?.pause();
+    const up = (e: KeyboardEvent) => {
+      if (keysDown.current.delete(e.code)) syncHolds();
     };
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
+    const hidden = () => {
+      if (document.hidden) {
+        releaseAll();
+        gameRef.current?.pause();
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [syncHolds, tap, togglePause, releaseAll]);
 
-  // Touch buttons: hold to repeat for movement.
-  const holdTimer = useRef<number | null>(null);
-  const stopHold = () => {
-    if (holdTimer.current !== null) {
-      window.clearTimeout(holdTimer.current);
-      holdTimer.current = null;
-    }
-  };
-  useEffect(() => stopHold, []);
-  const press = (a: Action) => (e: React.PointerEvent) => {
+  const pressTouch = (b: (typeof TOUCH)[number]) => (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    act(a);
-    stopHold();
-    if (a === "left" || a === "right" || a === "down") {
-      const repeat = (delay: number) => {
-        holdTimer.current = window.setTimeout(() => {
-          act(a);
-          repeat(60);
-        }, delay);
-      };
-      repeat(170);
+    if (b.tap) {
+      tap(b.tap);
+      return;
     }
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    touchDown.current.add(b.hold!);
+    setHeld(b.hold!);
+    syncHolds();
   };
-
-  const dark = profile.mode === "dichoptic";
-  const touch: [Action, string, string][] = [
-    ["left", "◀", "Move left"],
-    ["rotate", "↻", "Rotate"],
-    ["right", "▶", "Move right"],
-    ["down", "▼", "Soft drop"],
-    ["drop", "⤓", "Hard drop"],
-  ];
+  const releaseTouch = (b: (typeof TOUCH)[number]) => () => {
+    if (!b.hold || !touchDown.current.delete(b.hold)) return;
+    setHeld(null);
+    syncHolds();
+  };
 
   return (
-    <div className={`game${dark ? " dark" : ""}`} data-testid="game">
-      <div className="game-bar">
-        <button type="button" className="btn btn-secondary" onClick={togglePause} data-testid="pause">
-          {hud.paused ? "Resume" : "Pause"}
-        </button>
-        {hud.paused && <span className="paused-note">Paused</span>}
-        <button type="button" className="btn btn-secondary" onClick={onQuit}>
-          Quit round
-        </button>
-      </div>
-      <div className="game-layout">
-        <canvas ref={boardRef} className="board-canvas" aria-label="Game board" role="img" data-testid="board" />
-        <div className="side" aria-live="off">
-          <div className="hud-item">
-            <span className="hud-label">Time</span>
-            <span className="hud-value" data-testid="time">{fmt(hud.leftMs)}</span>
-          </div>
-          <div className="hud-item">
-            <span className="hud-label">Score</span>
-            <span className="hud-value" data-testid="score">{hud.score}</span>
-          </div>
-          <div className="hud-item">
-            <span className="hud-label">Lines</span>
-            <span className="hud-value">{hud.lines}</span>
-          </div>
-          <div className="hud-item">
-            <span className="hud-label">Level</span>
-            <span className="hud-value">{hud.level}</span>
-          </div>
-          <div className="hud-item">
-            <span className="hud-label">Next</span>
-            <canvas ref={previewRef} className="preview-canvas" aria-label="Next pieces" role="img" />
-          </div>
+    <main className="stage" style={{ background: FIELD_COLOR }} data-testid="game">
+      <h1 className="sr-only">Amblyotetris</h1>
+      <section className="stage-side" aria-label="Score and controls">
+        <p className="stage-score">
+          Score : <span data-testid="score">{hud.score}</span>
+        </p>
+        <div className="stage-actions">
+          <button type="button" className="stage-btn" aria-pressed={hud.paused} onClick={togglePause} data-testid="pause">
+            {hud.paused ? "Resume" : "Pause"}
+          </button>
+          <button type="button" className="stage-btn" onClick={onQuit}>
+            Quit round
+          </button>
+          <span className="stage-ticker" aria-label="Time left" data-testid="time">
+            {fmt(hud.leftMs)}
+          </span>
+          <span className="stage-ticker" aria-label="Lines cleared">
+            Lines <span data-testid="lines">{hud.lines}</span>
+          </span>
+        </div>
+        <p className="stage-keys">← → or A D move · ↑ W X rotate · Z rotate back · ↓ S soft drop · Space hard drop · P pause</p>
+      </section>
+      <div className="stage-play">
+        <div className="stage-well">
+          <canvas ref={boardRef} aria-label="Playfield" role="img" data-testid="board" />
         </div>
       </div>
-      <div className="touch-pad">
-        {touch.map(([a, glyph, label]) => (
+      <div className="stage-touch" aria-label="Touch controls">
+        {TOUCH.map((b) => (
           <button
-            key={a}
+            key={b.label}
             type="button"
-            aria-label={label}
-            onPointerDown={press(a)}
-            onPointerUp={stopHold}
-            onPointerLeave={stopHold}
-            onPointerCancel={stopHold}
+            aria-label={b.label}
+            data-held={b.hold !== undefined && held === b.hold}
+            onPointerDown={pressTouch(b)}
+            onPointerUp={releaseTouch(b)}
+            onPointerCancel={releaseTouch(b)}
+            onLostPointerCapture={releaseTouch(b)}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {glyph}
+            <Icon d={b.d} />
           </button>
         ))}
       </div>
-      <p className="keys-hint">← → move · ↑ or X rotate · Z rotate back · ↓ soft drop · Space hard drop · P pause</p>
-    </div>
+    </main>
   );
 }

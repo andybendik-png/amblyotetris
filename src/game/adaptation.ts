@@ -3,14 +3,13 @@
  * last one went. It measures game performance only (line rate and survival).
  */
 
-export type Mode = "ordinary" | "dichoptic";
 export type Eye = "left" | "right";
 export type Verdict = "good" | "steady" | "tough";
 
 export const BOUNDS = {
   speed: { min: 1, max: 12, step: 1 },
   complexity: { min: 1, max: 5, step: 1 },
-  /** Contrast shown to the stronger eye in dichoptic mode (weaker eye is always 100%). */
+  /** Contrast of the stack, which only the stronger eye sees (the falling piece is always full contrast). */
   fellowContrast: { min: 0.1, max: 1, step: 0.05 },
 } as const;
 
@@ -27,7 +26,6 @@ export const HISTORY_LIMIT = 30;
 
 export interface SessionRecord {
   at: string;
-  mode: Mode;
   speed: number;
   complexity: number;
   fellowContrast: number;
@@ -44,7 +42,6 @@ export interface Profile {
   speed: number;
   complexity: number;
   fellowContrast: number;
-  mode: Mode;
   weakEye: Eye;
   /** Which eye wears the red lens. */
   redEye: Eye;
@@ -59,7 +56,6 @@ export const DEFAULT_PROFILE: Profile = {
   speed: 3,
   complexity: 2,
   fellowContrast: 0.5,
-  mode: "ordinary",
   weakEye: "left",
   redEye: "left",
   calibrated: false,
@@ -69,7 +65,6 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 export interface GameResult {
-  mode: Mode;
   speed: number;
   complexity: number;
   fellowContrast: number;
@@ -147,13 +142,14 @@ export function adapt(profile: Profile, result: GameResult, now: Date = new Date
   const evaluation = evaluate(result);
   const dir = evaluation.verdict === "good" ? 1 : evaluation.verdict === "tough" ? -1 : 0;
 
-  const changes: Change[] = [stepValue("speed", profile.speed, dir), stepValue("complexity", profile.complexity, dir)];
-  // Eye balance only adapts from dichoptic games; ordinary games never touch it.
-  if (result.mode === "dichoptic") changes.push(stepValue("fellowContrast", profile.fellowContrast, dir));
+  const changes: Change[] = [
+    stepValue("speed", profile.speed, dir),
+    stepValue("complexity", profile.complexity, dir),
+    stepValue("fellowContrast", profile.fellowContrast, dir),
+  ];
 
   const record: SessionRecord = {
     at: now.toISOString(),
-    mode: result.mode,
     speed: result.speed,
     complexity: result.complexity,
     fellowContrast: result.fellowContrast,
