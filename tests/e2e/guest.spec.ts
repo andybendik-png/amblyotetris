@@ -1,0 +1,99 @@
+import { expect, test } from "@playwright/test";
+import { expectNoOverflow, expectNoPlaceholders, topOut, watchConsole } from "./helpers";
+
+test.describe("landing", () => {
+  test("loads with one clear CTA path, no overflow, placeholders or console errors", async ({ page }) => {
+    const errors = watchConsole(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("One game. Two eyes. Both needed.");
+    const heroCta = page.locator(".hero").getByRole("link", { name: "Play free now" });
+    await expect(heroCta).toBeVisible();
+    const box = await heroCta.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height); // above the fold
+    await expect(page.getByRole("link", { name: "Start 7-day free trial" })).toHaveAttribute("href", "/play/?signin=1");
+    for (const t of ["Level 1 to 12", "10% to 100%, in 5% steps", "Gentle to Expert"]) await expect(page.getByText(t)).toBeVisible();
+    await expectNoOverflow(page);
+    await expectNoPlaceholders(page);
+    await heroCta.click();
+    await expect(page).toHaveURL(/\/play\/$/);
+    await expect(page.getByTestId("setup")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("unknown routes show the 404 page", async ({ page }) => {
+    const res = await page.goto("/nope/");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByText("This page does not exist.")).toBeVisible();
+  });
+});
+
+test.describe("guest play", () => {
+  test("plays a round without signing in and keeps the result on this device", async ({ page, isMobile }) => {
+    const errors = watchConsole(page);
+    await page.goto("/play/");
+    await expect(page.getByTestId("setup")).toBeVisible();
+    await expect(page.getByText("Free play: choose your own speed")).toBeVisible();
+    await expect(page.getByTestId("google-signin")).toBeEnabled();
+    await expectNoOverflow(page);
+    await expectNoPlaceholders(page);
+
+    // Glasses mode shows the per-eye check; manual sliders for guests.
+    await page.getByRole("button", { name: "With red/cyan glasses" }).click();
+    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the red square stays bright");
+    await page.getByRole("button", { name: "Right eye" }).click();
+    await expect(page.getByTestId("glasses-check")).toContainText("left eye open, the cyan square stays bright");
+    await page.getByLabel("Speed").fill("5");
+    await expect(page.getByTestId("speed-value")).toHaveText("Level 5");
+    await expectNoOverflow(page);
+
+    await page.getByTestId("start").click();
+    await expect(page.getByTestId("game")).toBeVisible();
+    await expect(page.getByTestId("time")).toHaveText(/^[23]:\d\d$/);
+    const board = await page.getByTestId("board").boundingBox();
+    expect(board!.width).toBeGreaterThan(150);
+    expect(board!.height).toBeCloseTo(board!.width * 2, -1);
+    await expectNoOverflow(page);
+
+    // Pause stops the clock; resume continues.
+    await page.getByTestId("pause").click();
+    await expect(page.getByTestId("pause")).toHaveText("Resume");
+    const paused = await page.getByTestId("time").textContent();
+    await page.waitForTimeout(1300);
+    await expect(page.getByTestId("time")).toHaveText(paused!);
+    await page.getByTestId("pause").click();
+
+    // One hard drop scores 2 points per row.
+    if (isMobile) await page.getByRole("button", { name: "Hard drop" }).tap();
+    else await page.keyboard.press("Space");
+    await expect(page.getByTestId("score")).not.toHaveText("0");
+
+    await topOut(page, isMobile);
+    await expect(page.getByTestId("verdict")).toHaveText("Tough round");
+    await expect(page.getByText("The stack reached the top.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Sign in for 7 days of adaptive training/ })).toBeVisible();
+    await expectNoOverflow(page);
+    await expectNoPlaceholders(page);
+
+    // Guest settings are not adapted, and persist locally across a reload.
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("amblyotetris.profile.v1")!));
+    expect(stored).toMatchObject({ speed: 5, mode: "dichoptic", redEye: "right", gamesPlayed: 1 });
+    await page.reload();
+    await expect(page.getByTestId("speed-value")).toHaveText("Level 5");
+    expect(errors).toEqual([]);
+  });
+
+  test("keyboard controls move the piece (desktop)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "keyboard is desktop only");
+    await page.goto("/play/");
+    await page.getByTestId("start").click();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByTestId("score")).toHaveText("2"); // 1 point per soft-drop row
+    await page.keyboard.press("KeyP");
+    await expect(page.getByTestId("pause")).toHaveText("Resume");
+    await page.keyboard.press("KeyP");
+    await expect(page.getByTestId("pause")).toHaveText("Pause");
+    await page.getByRole("button", { name: "Quit round" }).click();
+    await expect(page.getByTestId("setup")).toBeVisible();
+  });
+});

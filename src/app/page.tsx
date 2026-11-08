@@ -1,0 +1,213 @@
+import Link from "next/link";
+import { BOUNDS } from "@/game/adaptation";
+import { COMPLEXITY_LABELS } from "@/game/pieces";
+import { DEFAULT_ROUND_MS } from "@/game/engine";
+import { TRIAL_DAYS } from "@/lib/trial";
+import { SiteHeader } from "@/components/SiteHeader";
+
+const roundMinutes = DEFAULT_ROUND_MS / 60000;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+/** Board illustration: red falling piece (weaker eye), cyan stack (stronger eye), on black. */
+function HeroBoard() {
+  const c = 24;
+  const cells = (pts: [number, number][], fill: string, key: string) =>
+    pts.map(([x, y], i) => <rect key={`${key}${i}`} x={x * c + 2} y={y * c + 2} width={c - 4} height={c - 4} rx={2} fill={fill} />);
+  const stack: [number, number][] = [
+    [0, 17], [1, 17], [2, 17], [5, 17], [6, 17], [7, 17], [8, 17], [9, 17],
+    [0, 16], [1, 16], [2, 16], [6, 16], [7, 16], [8, 16], [9, 16],
+    [0, 15], [1, 15], [7, 15], [8, 15], [9, 15],
+    [0, 14], [8, 14], [9, 14],
+  ];
+  const piece: [number, number][] = [[3, 9], [4, 9], [4, 10], [5, 10]];
+  const ghost: [number, number][] = [[3, 16], [4, 16], [4, 17], [5, 17]];
+  return (
+    <svg viewBox={`0 0 ${10 * c} ${18 * c}`} role="img" aria-label="Game board: a red falling piece above a cyan stack on a black background">
+      <rect width={10 * c} height={18 * c} fill="#000" />
+      {Array.from({ length: 9 }, (_, i) => (
+        <line key={`v${i}`} x1={(i + 1) * c} y1={0} x2={(i + 1) * c} y2={18 * c} stroke="#1c1c1c" />
+      ))}
+      {Array.from({ length: 17 }, (_, i) => (
+        <line key={`h${i}`} x1={0} y1={(i + 1) * c} x2={10 * c} y2={(i + 1) * c} stroke="#1c1c1c" />
+      ))}
+      {cells(stack, "rgb(0,128,128)", "s")}
+      {ghost.filter(([x, y]) => !(x === 5 && y === 17)).map(([x, y], i) => (
+        <rect key={`g${i}`} x={x * c + 4} y={y * c + 4} width={c - 8} height={c - 8} fill="none" stroke="rgb(140,0,0)" strokeWidth={2} />
+      ))}
+      {cells(piece, "rgb(255,0,0)", "p")}
+      <rect x={1} y={1} width={10 * c - 2} height={18 * c - 2} fill="none" stroke="rgb(110,110,110)" strokeWidth={2} />
+    </svg>
+  );
+}
+
+export default function Landing() {
+  return (
+    <>
+      <div className="wrap">
+        <SiteHeader />
+        <main>
+          <section className="hero" aria-labelledby="hero-title">
+            <div>
+              <span className="eyebrow">Tetris for red/cyan glasses</span>
+              <h1 id="hero-title">One game. Two eyes. Both needed.</h1>
+              <p className="lede">
+                Put on red/cyan glasses and the board splits between your eyes: your weaker eye sees the falling piece at
+                full strength, your stronger eye sees the stack at a contrast you set. To land a piece, you need both
+                views together.
+              </p>
+              <div className="hero-actions">
+                <Link className="btn btn-primary" href="/play/">
+                  Play free now
+                </Link>
+                <span className="hero-note">No sign-up. Keyboard or touch.</span>
+              </div>
+            </div>
+            <div className="hero-art">
+              <HeroBoard />
+            </div>
+          </section>
+
+          <section className="section" aria-labelledby="how-title">
+            <h2 id="how-title">How a session works</h2>
+            <div className="grid-3">
+              <div className="card">
+                <span className="step-num">1</span>
+                <h3>Set up your glasses</h3>
+                <p>
+                  Tell the game which eye is weaker and which lens is red. A quick check confirms each eye sees only its
+                  own colour.
+                </p>
+              </div>
+              <div className="card">
+                <span className="step-num">2</span>
+                <h3>Play a {roundMinutes}-minute round</h3>
+                <p>Classic falling-block play: move, rotate, clear lines. The round ends when time runs out or the stack reaches the top.</p>
+              </div>
+              <div className="card">
+                <span className="step-num">3</span>
+                <h3>The next round adapts</h3>
+                <p>Your line rate and how long you lasted decide whether the next round gets harder, easier or stays the same.</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="section" aria-labelledby="adapt-title">
+            <h2 id="adapt-title">Three settings adapt to how you play</h2>
+            <p className="section-lede">Every change is one step at a time, inside fixed limits, and shown to you after each round.</p>
+            <div className="grid-3">
+              <div className="card">
+                <h3>Speed</h3>
+                <p>How fast pieces fall at the start of the round.</p>
+                <p className="range">
+                  Level {BOUNDS.speed.min} to {BOUNDS.speed.max}
+                </p>
+              </div>
+              <div className="card">
+                <h3>Eye balance</h3>
+                <p>Contrast of the stack shown to your stronger eye. The weaker eye always gets full contrast.</p>
+                <p className="range">
+                  {pct(BOUNDS.fellowContrast.min)} to {pct(BOUNDS.fellowContrast.max)}, in {pct(BOUNDS.fellowContrast.step)} steps
+                </p>
+              </div>
+              <div className="card">
+                <h3>Piece mix</h3>
+                <p>From forgiving pieces only, up to a mix heavy in the awkward S and Z shapes.</p>
+                <p className="range">
+                  {COMPLEXITY_LABELS[BOUNDS.complexity.min]} to {COMPLEXITY_LABELS[BOUNDS.complexity.max]}
+                </p>
+              </div>
+            </div>
+            <div className="rule-box">
+              <strong>The rule, in full</strong>
+              <ul>
+                <li>Strong round (good line rate, no top-out): each setting steps up.</li>
+                <li>Tough round (slow line rate or an early top-out): each setting steps down.</li>
+                <li>Anything in between: settings hold.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section className="section" aria-labelledby="plans-title">
+            <h2 id="plans-title">Start free, keep what you build</h2>
+            <div className="plans">
+              <div className="card plan">
+                <h3>Free play</h3>
+                <p className="price">Always free, no account</p>
+                <ul>
+                  <li>Full game, with or without glasses</li>
+                  <li>Set speed, eye balance and piece mix yourself</li>
+                  <li>Best score kept on this device</li>
+                </ul>
+                <Link className="btn btn-secondary btn-block" href="/play/">
+                  Play free now
+                </Link>
+              </div>
+              <div className="card plan featured">
+                <h3>Adaptive training</h3>
+                <p className="price">Free for {TRIAL_DAYS} days, no card</p>
+                <ul>
+                  <li>Every round tunes the next one for you</li>
+                  <li>Progress saved to your account, on any device</li>
+                  <li>Sign in with Google or an email link</li>
+                </ul>
+                <Link className="btn btn-primary btn-block" href="/play/?signin=1">
+                  Start {TRIAL_DAYS}-day free trial
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          <section className="section" aria-labelledby="faq-title">
+            <h2 id="faq-title">Questions</h2>
+            <div className="faq">
+              <details>
+                <summary>What glasses do I need?</summary>
+                <p>
+                  Red/cyan anaglyph glasses, the common kind for 3D pictures. You choose which eye has the red lens in the
+                  game settings.
+                </p>
+              </details>
+              <details>
+                <summary>Can I play without glasses?</summary>
+                <p>Yes. Switch to “Without glasses” for a regular full-colour game.</p>
+              </details>
+              <details>
+                <summary>Do I need an account?</summary>
+                <p>No. Free play works straight away. Sign in only if you want adaptive training and progress saved to your account.</p>
+              </details>
+              <details>
+                <summary>What happens after the {TRIAL_DAYS} days?</summary>
+                <p>
+                  Your progress stays in your account and free play keeps working. Continuing adaptive training needs a
+                  paid plan; plans are not on sale yet. Nothing is charged, and no card is ever asked for during the trial.
+                </p>
+              </details>
+              <details>
+                <summary>How do I control the game?</summary>
+                <p>
+                  Keyboard: arrow keys to move and soft drop, Up or X to rotate, Z to rotate back, Space to hard drop, P to
+                  pause. On a phone or tablet, use the on-screen buttons.
+                </p>
+              </details>
+            </div>
+          </section>
+
+          <section className="section closing" aria-labelledby="close-title">
+            <h2 id="close-title">Rounds last up to {roundMinutes} minutes. Start one now.</h2>
+            <div className="hero-actions">
+              <Link className="btn btn-primary" href="/play/">
+                Play free now
+              </Link>
+            </div>
+          </section>
+        </main>
+      </div>
+      <footer className="site-footer">
+        <div className="wrap">
+          <span>Amblyotetris</span>
+          <Link href="/play/">Play</Link>
+        </div>
+      </footer>
+    </>
+  );
+}

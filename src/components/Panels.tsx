@@ -1,0 +1,339 @@
+"use client";
+import { BOUNDS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
+import { COMPLEXITY_LABELS } from "@/game/pieces";
+import { channelColor, eyeChannels } from "@/game/render";
+import { TRIAL_DAYS, type TrialStatus } from "@/lib/trial";
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const eyeName = (e: Eye) => (e === "left" ? "left" : "right");
+
+function Seg<T extends string>({ label, value, options, onChange, id }: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+  id: string;
+}) {
+  return (
+    <div className="field" role="group" aria-labelledby={id}>
+      <span className="field-label" id={id}>
+        {label}
+      </span>
+      <div className="seg">
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Slider({ id, label, value, min, max, step, display, onChange }: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  display: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="slider-row">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+        <span className="slider-value" data-testid={`${id}-value`}>
+          {display}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+interface SetupProps {
+  profile: Profile;
+  adaptive: boolean;
+  onChange: (p: Profile) => void;
+  onStart: () => void;
+}
+
+export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps) {
+  const set = (patch: Partial<Profile>) => onChange({ ...profile, ...patch });
+  const dich = profile.mode === "dichoptic";
+  const ch = eyeChannels(profile.weakEye, profile.redEye);
+  const weakColour = ch.weak === "red" ? "red" : "cyan";
+  const fellowColour = ch.fellow === "red" ? "red" : "cyan";
+
+  return (
+    <section className="panel" aria-labelledby="setup-title" data-testid="setup">
+      <h2 id="setup-title">Next round</h2>
+      <p className="muted">
+        {adaptive
+          ? "Adaptive training is on: speed, piece mix and eye balance are set from your last round."
+          : "Free play: choose your own speed, piece mix and eye balance."}
+      </p>
+
+      <Seg
+        id="mode-label"
+        label="Display"
+        value={profile.mode}
+        options={[
+          ["dichoptic", "With red/cyan glasses"],
+          ["ordinary", "Without glasses"],
+        ]}
+        onChange={(mode) => set({ mode })}
+      />
+
+      {dich && (
+        <>
+          <Seg
+            id="weak-label"
+            label="Weaker eye"
+            value={profile.weakEye}
+            options={[
+              ["left", "Left"],
+              ["right", "Right"],
+            ]}
+            onChange={(weakEye) => set({ weakEye })}
+          />
+          <Seg
+            id="red-label"
+            label="Red lens is over"
+            value={profile.redEye}
+            options={[
+              ["left", "Left eye"],
+              ["right", "Right eye"],
+            ]}
+            onChange={(redEye) => set({ redEye })}
+          />
+          <div className="glasses-check" data-testid="glasses-check">
+            <span style={{ background: channelColor(ch.weak, 1) }} aria-hidden="true" />
+            <span style={{ background: channelColor(ch.fellow, 1) }} aria-hidden="true" />
+            <p>
+              Glasses check: with only your {eyeName(profile.weakEye)} eye open, the {weakColour} square stays bright and the{" "}
+              {fellowColour} square almost disappears. If it is the other way round, switch “Red lens is over”.
+            </p>
+          </div>
+        </>
+      )}
+
+      {adaptive ? (
+        <div className="stats" data-testid="adaptive-settings">
+          <div className="stat">
+            <span className="stat-label">Speed</span>
+            <span className="stat-value">{profile.speed}</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Pieces</span>
+            <span className="stat-value">{COMPLEXITY_LABELS[profile.complexity]}</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Eye balance</span>
+            <span className="stat-value">{dich ? pct(profile.fellowContrast) : "n/a"}</span>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Slider
+            id="speed"
+            label="Speed"
+            value={profile.speed}
+            min={BOUNDS.speed.min}
+            max={BOUNDS.speed.max}
+            step={BOUNDS.speed.step}
+            display={`Level ${profile.speed}`}
+            onChange={(speed) => set({ speed })}
+          />
+          <Slider
+            id="pieces"
+            label="Piece mix"
+            value={profile.complexity}
+            min={BOUNDS.complexity.min}
+            max={BOUNDS.complexity.max}
+            step={BOUNDS.complexity.step}
+            display={COMPLEXITY_LABELS[profile.complexity]}
+            onChange={(complexity) => set({ complexity })}
+          />
+          {dich && (
+            <Slider
+              id="balance"
+              label="Eye balance (stronger eye's contrast)"
+              value={profile.fellowContrast}
+              min={BOUNDS.fellowContrast.min}
+              max={BOUNDS.fellowContrast.max}
+              step={BOUNDS.fellowContrast.step}
+              display={pct(profile.fellowContrast)}
+              onChange={(v) => set({ fellowContrast: Math.round(v * 100) / 100 })}
+            />
+          )}
+        </>
+      )}
+
+      <div className="start-row">
+        <button type="button" className="btn btn-primary btn-block" onClick={onStart} data-testid="start">
+          Start round
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const LABELS: Record<Change["key"], string> = { speed: "Speed", complexity: "Piece mix", fellowContrast: "Eye balance" };
+const showValue = (c: Change["key"], v: number) =>
+  c === "complexity" ? COMPLEXITY_LABELS[v] : c === "fellowContrast" ? pct(v) : `Level ${v}`;
+
+const VERDICT_TITLE = { good: "Strong round", steady: "Steady round", tough: "Tough round" } as const;
+
+interface ResultProps {
+  adaptation: Adaptation;
+  adaptive: boolean;
+  signedIn: boolean;
+  saveNote: string | null;
+  onAgain: () => void;
+  onSettings: () => void;
+  onSignIn: () => void;
+}
+
+export function ResultPanel({ adaptation, adaptive, signedIn, saveNote, onAgain, onSettings, onSignIn }: ResultProps) {
+  const { evaluation, next, changes } = adaptation;
+  const last = next.history[next.history.length - 1];
+  const moved = changes.filter((c) => c.from !== c.to);
+  return (
+    <section className="panel" aria-labelledby="result-title" data-testid="result">
+      <h2 id="result-title" data-testid="verdict">
+        {VERDICT_TITLE[evaluation.verdict]}
+      </h2>
+      <p className="muted">
+        {last?.toppedOut ? "The stack reached the top." : "You played the full round."} Line rate {evaluation.linesPerMinute} per
+        minute (target {evaluation.targetLinesPerMinute}).
+      </p>
+      <div className="stats">
+        <div className="stat">
+          <span className="stat-label">Score</span>
+          <span className="stat-value" data-testid="final-score">{last?.score ?? 0}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Lines</span>
+          <span className="stat-value">{last?.lines ?? 0}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Best</span>
+          <span className="stat-value">{next.bestScore}</span>
+        </div>
+      </div>
+
+      {adaptive ? (
+        <>
+          <h3 style={{ marginTop: 20 }}>Next round</h3>
+          {moved.length === 0 && changes.every((c) => !c.atBound) ? (
+            <p className="muted" data-testid="changes-none">Settings hold for the next round.</p>
+          ) : (
+            <ul className="change-list" data-testid="changes">
+              {changes
+                .filter((c) => c.from !== c.to || c.atBound)
+                .map((c) => (
+                  <li key={c.key}>
+                    <span>{LABELS[c.key]}</span>
+                    {c.from !== c.to ? (
+                      <b>
+                        {showValue(c.key, c.from)} → {showValue(c.key, c.to)}
+                      </b>
+                    ) : (
+                      <b>stays at {showValue(c.key, c.to)} (limit)</b>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </>
+      ) : !signedIn ? (
+        <p className="notice">
+          Want the next round to adjust itself?{" "}
+          <button type="button" className="btn btn-quiet" style={{ padding: 0, minHeight: 0, color: "var(--accent)" }} onClick={onSignIn}>
+            Sign in for {TRIAL_DAYS} days of adaptive training, free
+          </button>
+        </p>
+      ) : null}
+      {saveNote && (
+        <p className="notice" data-testid="save-note">
+          {saveNote}
+        </p>
+      )}
+
+      <div className="actions">
+        <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="again">
+          Play next round
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onSettings}>
+          Change settings
+        </button>
+      </div>
+    </section>
+  );
+}
+
+interface PaywallProps {
+  profile: Profile;
+  trial: TrialStatus;
+  onFreePlay: () => void;
+}
+
+export function Paywall({ profile, trial, onFreePlay }: PaywallProps) {
+  const ended = new Date(trial.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <section className="panel" aria-labelledby="paywall-title" data-testid="paywall">
+      <span className="badge warn">Trial ended {ended}</span>
+      <h2 id="paywall-title" style={{ marginTop: 12 }}>
+        Keep your training adapting
+      </h2>
+      <p className="muted">
+        Your {TRIAL_DAYS}-day free trial of adaptive training is over. Your progress is safe in your account.
+      </p>
+      <div className="stats">
+        <div className="stat">
+          <span className="stat-label">Rounds</span>
+          <span className="stat-value" data-testid="paywall-games">{profile.gamesPlayed}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Best</span>
+          <span className="stat-value">{profile.bestScore}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Speed</span>
+          <span className="stat-value">{profile.speed}</span>
+        </div>
+      </div>
+      <div className="card" style={{ marginTop: 16 }}>
+        <h3>Adaptive training plan</h3>
+        <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: "var(--ink-2)" }}>
+          <li>Every round tunes speed, piece mix and eye balance</li>
+          <li>Progress saved to your account, on any device</li>
+        </ul>
+        <p className="notice">Plans are not on sale yet. Nothing has been charged.</p>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" disabled aria-describedby="paywall-title" data-testid="subscribe">
+            Subscribe (not available yet)
+          </button>
+        </div>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn btn-secondary" onClick={onFreePlay} data-testid="free-play">
+          Keep playing free
+        </button>
+      </div>
+    </section>
+  );
+}

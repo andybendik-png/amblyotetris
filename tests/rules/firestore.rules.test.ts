@@ -1,0 +1,135 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { Timestamp, doc, getDoc, serverTimestamp, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { DEFAULT_PROFILE } from "../../src/game/adaptation";
+import { PLAYERS, profileToDoc } from "../../src/lib/cloud";
+
+const OWNER = "andybendik@gmail.com";
+let env: RulesTestEnvironment;
+
+const profile = () => profileToDoc({ ...DEFAULT_PROFILE, history: [] });
+const newDoc = () => ({ ...profile(), trialStartedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+const daysAgo = (d: number) => Timestamp.fromMillis(Date.now() - d * 86400000);
+
+async function seedPlayer(uid: string, startedDaysAgo: number, extra: Record<string, unknown> = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), PLAYERS, uid), {
+      ...profile(),
+      trialStartedAt: daysAgo(startedDaysAgo),
+      updatedAt: daysAgo(startedDaysAgo),
+      ...extra,
+    });
+  });
+}
+
+const player = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
+
+beforeAll(async () => {
+  const hub = readFileSync("../hub/firestore.rules", "utf8");
+  const staged = readFileSync("firestore.rules", "utf8");
+  // The staged file must keep every hub/quire rule line verbatim.
+  for (const line of hub.split("\n").filter((l) => l.trim())) expect(staged).toContain(line);
+  env = await initializeTestEnvironment({
+    projectId: "demo-amblyotetris-rules",
+    firestore: { rules: staged, host: "127.0.0.1", port: 8180 },
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+afterAll(async () => {
+  await env?.cleanup();
+});
+
+describe("amblyotetrisPlayers", () => {
+  it("a signed-in player creates their own document with a server trial start", async () => {
+    await assertSucceeds(setDoc(doc(player("alice"), PLAYERS, "alice"), newDoc()));
+    await assertSucceeds(getDoc(doc(player("alice"), PLAYERS, "alice")));
+  });
+
+  it("guests and other players can neither read nor write it", async () => {
+    await seedPlayer("alice", 1);
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), PLAYERS, "alice")));
+    await assertFails(getDoc(doc(player("bob"), PLAYERS, "alice")));
+    await assertFails(updateDoc(doc(player("bob"), PLAYERS, "alice"), { ...profile(), updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(player("bob"), PLAYERS, "carol"), newDoc()));
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), PLAYERS, "x"), newDoc()));
+  });
+
+  it("the client cannot backdate the trial or grant itself access", async () => {
+    const db = player("alice");
+    await assertFails(setDoc(doc(db, PLAYERS, "alice"), { ...newDoc(), trialStartedAt: daysAgo(-30) }));
+    await assertFails(setDoc(doc(db, PLAYERS, "alice"), { ...newDoc(), entitled: true }));
+    await seedPlayer("alice", 1);
+    await assertFails(updateDoc(doc(db, PLAYERS, "alice"), { trialStartedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, PLAYERS, "alice"), { entitled: true, updatedAt: serverTimestamp() }));
+  });
+
+  it("enforces the adaptive bounds and the field allow-list", async () => {
+    const db = player("alice");
+    await seedPlayer("alice", 1);
+    const ref = doc(db, PLAYERS, "alice");
+    const ok = { ...profile(), updatedAt: serverTimestamp() };
+    await assertSucceeds(updateDoc(ref, { ...ok, speed: 12, complexity: 5, fellowContrast: 1 }));
+    await assertSucceeds(updateDoc(ref, { ...ok, speed: 1, complexity: 1, fellowContrast: 0.1 }));
+    await assertFails(updateDoc(ref, { ...ok, speed: 13 }));
+    await assertFails(updateDoc(ref, { ...ok, speed: 0 }));
+    await assertFails(updateDoc(ref, { ...ok, speed: 2.5 }));
+    await assertFails(updateDoc(ref, { ...ok, complexity: 6 }));
+    await assertFails(updateDoc(ref, { ...ok, fellowContrast: 0.05 }));
+    await assertFails(updateDoc(ref, { ...ok, fellowContrast: 1.2 }));
+    await assertFails(updateDoc(ref, { ...ok, mode: "cheat" }));
+    await assertFails(updateDoc(ref, { ...ok, history: Array.from({ length: 31 }, () => ({})) }));
+    await assertFails(updateDoc(ref, { ...ok, nickname: "x" }));
+    await assertFails(updateDoc(ref, { ...profile(), updatedAt: daysAgo(3) }));
+  });
+
+  it("saves are allowed during the 7-day trial and blocked after it", async () => {
+    await seedPlayer("alice", 6.9);
+    await assertSucceeds(updateDoc(doc(player("alice"), PLAYERS, "alice"), { ...profile(), speed: 4, updatedAt: serverTimestamp() }));
+    await seedPlayer("bob", 7.1);
+    await assertFails(updateDoc(doc(player("bob"), PLAYERS, "bob"), { ...profile(), speed: 4, updatedAt: serverTimestamp() }));
+    // Progress stays readable after the trial (shown on the paywall).
+    await assertSucceeds(getDoc(doc(player("bob"), PLAYERS, "bob")));
+  });
+
+  it("an entitled player keeps saving after the trial", async () => {
+    await seedPlayer("carol", 30, { entitled: true });
+    await assertSucceeds(updateDoc(doc(player("carol"), PLAYERS, "carol"), { ...profile(), speed: 5, updatedAt: serverTimestamp() }));
+  });
+
+  it("players cannot delete their document", async () => {
+    await seedPlayer("alice", 1);
+    await assertFails(deleteDoc(doc(player("alice"), PLAYERS, "alice")));
+  });
+});
+
+describe("existing hub / CV builder rules are preserved", () => {
+  const owner = () => env.authenticatedContext("owner-uid", { email: OWNER, email_verified: true }).firestore();
+
+  it("the owner still reads and writes users/{owner}/**", async () => {
+    await assertSucceeds(setDoc(doc(owner(), `users/${OWNER}/hub/meta`), { a: 1 }));
+    await assertSucceeds(getDoc(doc(owner(), `users/${OWNER}/docs/doc_iu_cv`)));
+    await assertSucceeds(setDoc(doc(owner(), `users/${OWNER}/jobs/j1`), { a: 1 }));
+  });
+
+  it("game players and unverified owners cannot touch the owner tree", async () => {
+    await assertFails(getDoc(doc(player("alice"), `users/${OWNER}/hub/meta`)));
+    await assertFails(setDoc(doc(player("alice"), `users/alice@example.com/hub/meta`), { a: 1 }));
+    const unverified = env.authenticatedContext("u", { email: OWNER, email_verified: false }).firestore();
+    await assertFails(getDoc(doc(unverified, `users/${OWNER}/hub/meta`)));
+  });
+
+  it("everything else stays closed, including for the owner", async () => {
+    await assertFails(getDoc(doc(owner(), "other/x")));
+    await assertFails(setDoc(doc(player("alice"), "amblyotetrisOther/alice"), { a: 1 }));
+  });
+});

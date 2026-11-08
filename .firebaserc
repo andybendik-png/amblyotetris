@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "andrius-apps"
+  },
+  "targets": {
+    "andrius-apps": {
+      "hosting": {
+        "amblyotetris": ["amblyotetris"]
+      }
+    }
+  }
+}
