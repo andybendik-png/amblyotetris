@@ -1,5 +1,3 @@
-// Staged combined ruleset for project andrius-apps = hub/quire rules (verbatim)
-// + the Amblyotetris block. See NOTES.md before deploying; never deploy a stale copy.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -23,10 +21,23 @@ service cloud.firestore {
       function isPlayer() {
         return request.auth != null && request.auth.uid == uid;
       }
+      function shortColour(c) {
+        return c is string && c.size() <= 16;
+      }
+      function validColors(c) {
+        return c is map
+          && c.keys().hasOnly(['red', 'cyan', 'background', 'board', 'piece', 'stack'])
+          && (!('red' in c) || shortColour(c.red))
+          && (!('cyan' in c) || shortColour(c.cyan))
+          && (!('background' in c) || shortColour(c.background))
+          && (!('board' in c) || shortColour(c.board))
+          && (!('piece' in c) || c.piece == null || shortColour(c.piece))
+          && (!('stack' in c) || c.stack == null || shortColour(c.stack));
+      }
       function validProfile(d) {
         return d.keys().hasOnly(['v', 'speed', 'complexity', 'fellowContrast', 'mode',
                                  'weakEye', 'redEye', 'calibrated', 'bestScore', 'gamesPlayed',
-                                 'history', 'trialStartedAt', 'updatedAt', 'entitled'])
+                                 'history', 'trialStartedAt', 'updatedAt', 'entitled', 'colors'])
           && d.keys().hasAll(['v', 'speed', 'complexity', 'fellowContrast', 'mode', 'weakEye',
                               'redEye', 'calibrated', 'bestScore', 'gamesPlayed', 'history',
                               'trialStartedAt', 'updatedAt'])
@@ -41,6 +52,7 @@ service cloud.firestore {
           && d.bestScore is int && d.bestScore >= 0
           && d.gamesPlayed is int && d.gamesPlayed >= 0
           && d.history is list && d.history.size() <= 30
+          && (!('colors' in d) || validColors(d.colors))
           && d.updatedAt == request.time;
       }
       function inTrial() {
