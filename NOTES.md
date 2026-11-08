@@ -12,6 +12,11 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
   training. Every finished round runs `adapt()` and the profile is saved to Firestore.
 - After 7 days: paywall screen (progress summary, disabled "Subscribe (not available yet)", "Keep playing
   free"). No payment integration. Free play continues; nothing more is saved to the cloud.
+- Colours (`src/game/palette.ts`, "Colours" panel on `/play/`): red lens, cyan lens, background, board,
+  falling piece, stack, plus reset to defaults. Saved in localStorage only (`amblyotetris.colors.v1`, and
+  `.{uid}` per signed-in user, which starts from the guest set). Not synced to Firestore: the staged
+  `validProfile` uses `keys().hasOnly([...])` with no colour field, and the rules are not to be edited here.
+  Cloud sync would need a `colors` key added to that list (rules change via hub).
 
 ## Adaptive rule (`src/game/adaptation.ts`)
 - performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (speed − 1).

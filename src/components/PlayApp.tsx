@@ -20,7 +20,8 @@ import {
 } from "@/lib/firebase";
 import { AccountPanel, type AuthAvailability } from "./AccountPanel";
 import { GameBoard } from "./GameBoard";
-import { Paywall, ResultPanel, SetupPanel } from "./Panels";
+import { ColorPanel, Paywall, ResultPanel, SetupPanel } from "./Panels";
+import { loadPalette, savePalette, type Palette } from "@/game/palette";
 import { SiteHeader } from "./SiteHeader";
 
 type View = "setup" | "game" | "result" | "paywall";
@@ -44,6 +45,7 @@ export function PlayApp() {
   const [user, setUser] = useState<User | null>(null);
   const [player, setPlayer] = useState<CloudPlayer | null>(null);
   const [profile, setProfile] = useState<Profile>({ ...DEFAULT_PROFILE, history: [] });
+  const [palette, setPalette] = useState<Palette>(() => loadPalette(null, null));
   const [view, setView] = useState<View>("setup");
   const [adaptation, setAdaptation] = useState<Adaptation | null>(null);
   const [roundKey, setRoundKey] = useState(0);
@@ -57,6 +59,17 @@ export function PlayApp() {
 
   const trial: TrialStatus | null = player ? trialStatus(player.trialStartedAtMs, now, player.entitled) : null;
   const adaptive = !!user && !!trial?.adaptive;
+
+  // Colours: device-local, one set per signed-in user (guest set when signed out).
+  const uid = user?.uid ?? null;
+  useEffect(() => setPalette(loadPalette(uid)), [uid]);
+  const changePalette = useCallback(
+    (p: Palette) => {
+      setPalette(p);
+      savePalette(p, uid);
+    },
+    [uid],
+  );
 
   // Local (guest) profile first, so play never waits on the network.
   useEffect(() => {
@@ -189,7 +202,7 @@ export function PlayApp() {
   };
 
   if (view === "game") {
-    return <GameBoard key={roundKey} profile={profile} onEnd={onEnd} onQuit={() => setView("setup")} />;
+    return <GameBoard key={roundKey} profile={profile} palette={palette} onEnd={onEnd} onQuit={() => setView("setup")} />;
   }
 
   return (
@@ -216,8 +229,9 @@ export function PlayApp() {
                     onSignIn={gotoSignIn}
                   />
                 ) : (
-                  <SetupPanel profile={profile} adaptive={adaptive} onChange={changeSettings} onStart={start} />
+                  <SetupPanel profile={profile} palette={palette} adaptive={adaptive} onChange={changeSettings} onStart={start} />
                 )}
+                {view === "setup" && <ColorPanel palette={palette} profile={profile} signedIn={!!user} onChange={changePalette} />}
               </div>
               <div>
                 <AccountPanel

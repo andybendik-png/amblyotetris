@@ -501,6 +501,34 @@ p {
   color: var(--ink);
   font-size: 14px;
 }
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 8px 16px;
+  margin: 12px 0 16px;
+}
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.color-row input[type="color"] {
+  width: 48px;
+  height: 40px;
+  flex: none;
+  padding: 2px;
+  border: 1px solid #cfccc2;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.color-auto {
+  color: var(--ink-3);
+  font-size: 13px;
+}
 .form-row {
   display: flex;
   flex-direction: column;

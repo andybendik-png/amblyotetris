@@ -1,11 +1,13 @@
 import { COLS, HIDDEN_ROWS, VISIBLE_ROWS, cellsOf, type Game, type GameSnapshot } from "./engine";
 import type { Eye } from "./adaptation";
+import { DEFAULT_PALETTE, hexToRgb, rgbCss, type Palette } from "./palette";
 
 /**
- * Red/cyan glasses on a grey field. Every colour is rgb(R, G, G): the red channel is
+ * Red/cyan glasses on a grey field. Default colours are rgb(R, G, G): the red channel is
  * what the eye behind the red lens sees, green/blue what the eye behind the cyan lens sees.
  * The falling piece differs from the grey only for the weaker eye; the stack differs from
  * the grey only for the stronger eye, scaled by `fellowContrast`. No grid, no outlines.
+ * All colours can be changed by the user (`Palette`).
  */
 
 export interface ViewOptions {
@@ -14,6 +16,8 @@ export interface ViewOptions {
   redEye: Eye;
   /** 0..1, how far the stack stands out from the grey for the stronger eye. */
   fellowContrast: number;
+  /** User colours; defaults to DEFAULT_PALETTE. */
+  palette?: Palette;
 }
 
 /** Field grey (#e8e8e8), the same for both eyes. */
@@ -35,12 +39,29 @@ export function eyeColor(view: Pick<ViewOptions, "weakEye" | "redEye">, weak: nu
 
 export const FIELD_COLOR = "rgb(232, 232, 232)";
 
-export function pieceColor(view: ViewOptions): string {
-  return eyeColor(view, INK, FIELD_GREY);
+const pal = (view: Pick<ViewOptions, "palette">) => view.palette ?? DEFAULT_PALETTE;
+
+export function boardColor(view: Pick<ViewOptions, "palette"> = {}): string {
+  return rgbCss(hexToRgb(pal(view).board));
 }
 
+export function backgroundColor(view: Pick<ViewOptions, "palette"> = {}): string {
+  return rgbCss(hexToRgb(pal(view).background));
+}
+
+/** Falling piece: the lens ink the weaker eye sees (or the user's override). */
+export function pieceColor(view: Omit<ViewOptions, "fellowContrast"> & { fellowContrast?: number }): string {
+  const p = pal(view);
+  return rgbCss(hexToRgb(p.piece ?? p[pieceTint(view).piece]));
+}
+
+/** Stack: the other lens ink (or override), blended toward the board colour by `contrast`. */
 export function stackColor(view: ViewOptions, contrast = view.fellowContrast): string {
-  return eyeColor(view, FIELD_GREY, FIELD_GREY + (INK - FIELD_GREY) * clamp01(contrast));
+  const p = pal(view);
+  const ink = hexToRgb(p.stack ?? p[pieceTint(view).stack]);
+  const board = hexToRgb(p.board);
+  const k = clamp01(contrast);
+  return rgbCss([0, 1, 2].map((i) => board[i] + (ink[i] - board[i]) * k) as [number, number, number]);
 }
 
 /** How the piece looks without glasses: lowering the red channel reads as cyan, and vice versa. */
@@ -76,7 +97,7 @@ export function drawBoard(canvas: HTMLCanvasElement, s: GameSnapshot, view: View
   if (!ctx) return;
   const size = canvas.width / COLS;
 
-  ctx.fillStyle = FIELD_COLOR;
+  ctx.fillStyle = boardColor(view);
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const stack: [number, number][] = [];

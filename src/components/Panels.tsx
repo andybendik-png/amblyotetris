@@ -1,7 +1,8 @@
 "use client";
 import { BOUNDS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
-import { pieceColor, pieceTint, stackColor } from "@/game/render";
+import { backgroundColor, boardColor, pieceColor, pieceTint, stackColor } from "@/game/render";
+import { DEFAULT_PALETTE, rgbToHex, type Palette } from "@/game/palette";
 import { TRIAL_DAYS, type TrialStatus } from "@/lib/trial";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -65,12 +66,13 @@ function Slider({ id, label, value, min, max, step, display, onChange }: {
 
 interface SetupProps {
   profile: Profile;
+  palette: Palette;
   adaptive: boolean;
   onChange: (p: Profile) => void;
   onStart: () => void;
 }
 
-export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps) {
+export function SetupPanel({ profile, palette, adaptive, onChange, onStart }: SetupProps) {
   const set = (patch: Partial<Profile>) => onChange({ ...profile, ...patch });
   const tint = pieceTint(profile);
 
@@ -103,9 +105,9 @@ export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps)
         ]}
         onChange={(redEye) => set({ redEye })}
       />
-      <div className="glasses-check" data-testid="glasses-check">
-        <span style={{ background: pieceColor(profile) }} aria-hidden="true" />
-        <span style={{ background: stackColor(profile, 1) }} aria-hidden="true" />
+      <div className="glasses-check" data-testid="glasses-check" style={{ background: boardColor({ palette }) }}>
+        <span style={{ background: pieceColor({ ...profile, palette }) }} aria-hidden="true" />
+        <span style={{ background: stackColor({ ...profile, palette }, 1) }} aria-hidden="true" />
         <p>
           Glasses check: with only your {eyeName(profile.weakEye)} eye open, the {tint.piece} square stays dark and the{" "}
           {tint.stack} square fades into the grey. If it is the other way round, switch “Red lens is over”.
@@ -167,6 +169,59 @@ export function SetupPanel({ profile, adaptive, onChange, onStart }: SetupProps)
           Start round
         </button>
       </div>
+    </section>
+  );
+}
+
+const cssToHex = (c: string) => rgbToHex(c.match(/\d+/g)!.slice(0, 3).map(Number) as [number, number, number]);
+
+interface ColorProps {
+  palette: Palette;
+  profile: Profile;
+  signedIn: boolean;
+  onChange: (p: Palette) => void;
+}
+
+/** Colour pickers for every game colour, saved on this device (per signed-in user). */
+export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps) {
+  const view = { ...profile, palette };
+  const tint = pieceTint(profile);
+  const rows: { key: keyof Palette; label: string; value: string; auto?: boolean }[] = [
+    { key: "red", label: "Red lens colour", value: palette.red },
+    { key: "cyan", label: "Cyan lens colour", value: palette.cyan },
+    { key: "background", label: "Background", value: cssToHex(backgroundColor(view)) },
+    { key: "board", label: "Board", value: cssToHex(boardColor(view)) },
+    { key: "piece", label: "Falling piece", value: cssToHex(pieceColor(view)), auto: palette.piece === null },
+    { key: "stack", label: "Stack", value: cssToHex(stackColor(view, 1)), auto: palette.stack === null },
+  ];
+  const isDefault = JSON.stringify(palette) === JSON.stringify(DEFAULT_PALETTE);
+  return (
+    <section className="panel colors-panel" aria-labelledby="colors-title" data-testid="colors">
+      <h2 id="colors-title">Colours</h2>
+      <p className="muted">
+        {signedIn ? "Saved on this device for your account." : "Saved on this device."} Falling piece and stack follow the{" "}
+        {tint.piece} and {tint.stack} lens colours until you pick your own.
+      </p>
+      <div className="color-grid">
+        {rows.map((r) => (
+          <label key={r.key} className="color-row" htmlFor={`color-${r.key}`}>
+            <input
+              id={`color-${r.key}`}
+              type="color"
+              value={r.value}
+              data-testid={`color-${r.key}`}
+              onChange={(e) => onChange({ ...palette, [r.key]: e.target.value.toLowerCase() })}
+            />
+            <span>
+              {r.label}
+              {r.auto && <span className="color-auto"> (follows lens)</span>}
+            </span>
+          </label>
+        ))}
+      </div>
+      <button type="button" className="btn btn-ghost" disabled={isDefault} onClick={() => onChange({ ...DEFAULT_PALETTE })} data-testid="colors-reset">
+        Reset colours to defaults
+      </button>
     </section>
   );
 }

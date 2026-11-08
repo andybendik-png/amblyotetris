@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Game } from "@/game/engine";
 import type { GameResult, Profile } from "@/game/adaptation";
-import { CLEAR_FLASH_MS, drawBoard, FIELD_COLOR, type ViewOptions } from "@/game/render";
+import { backgroundColor, CLEAR_FLASH_MS, drawBoard, type ViewOptions } from "@/game/render";
+import type { Palette } from "@/game/palette";
 
 interface Props {
   profile: Profile;
+  palette: Palette;
   onEnd: (result: GameResult) => void;
   onQuit: () => void;
 }
@@ -56,7 +58,7 @@ const TOUCH: { label: string; d: string[]; hold?: Hold; tap?: Tap }[] = [
   { label: "Hard drop", d: ["m7 6 5 5 5-5", "m7 13 5 5 5-5"], tap: "hard" },
 ];
 
-export function GameBoard({ profile, onEnd, onQuit }: Props) {
+export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
   const boardRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<Game | null>(null);
   const endedRef = useRef(false);
@@ -65,7 +67,7 @@ export function GameBoard({ profile, onEnd, onQuit }: Props) {
   const [hud, setHud] = useState<Hud>({ score: 0, lines: 0, leftMs: 0, paused: false });
   const [held, setHeld] = useState<Hold | null>(null);
 
-  const view: ViewOptions = { weakEye: profile.weakEye, redEye: profile.redEye, fellowContrast: profile.fellowContrast };
+  const view: ViewOptions = { weakEye: profile.weakEye, redEye: profile.redEye, fellowContrast: profile.fellowContrast, palette };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -257,7 +259,7 @@ export function GameBoard({ profile, onEnd, onQuit }: Props) {
   };
 
   return (
-    <main className="stage" style={{ background: FIELD_COLOR }} data-testid="game">
+    <main className="stage" style={{ background: backgroundColor(view) }} data-testid="game">
       <h1 className="sr-only">Amblyotetris</h1>
       <section className="stage-side" aria-label="Score and controls">
         <p className="stage-score">

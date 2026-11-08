@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eyeColor, FIELD_COLOR, pieceColor, pieceTint, stackColor } from "./render";
+import { backgroundColor, boardColor, eyeColor, FIELD_COLOR, pieceColor, pieceTint, stackColor } from "./render";
 
 const rgb = (c: string) => c.match(/\d+/g)!.map(Number);
 
@@ -31,5 +31,30 @@ describe("red/cyan colours on the grey field", () => {
   it("names the tint seen without glasses", () => {
     expect(pieceTint(redWeak)).toEqual({ piece: "cyan", stack: "red" });
     expect(pieceTint(cyanWeak)).toEqual({ piece: "red", stack: "cyan" });
+  });
+});
+
+describe("user colours", () => {
+  const view = { weakEye: "left", redEye: "left", fellowContrast: 0.5 } as const;
+  const palette = { red: "#ff0000", cyan: "#00ffff", background: "#101010", board: "#202020", piece: null, stack: null };
+
+  it("uses the lens inks for piece and stack, blending the stack toward the board", () => {
+    expect(pieceColor({ ...view, palette })).toBe("rgb(0, 255, 255)");
+    expect(stackColor({ ...view, palette }, 1)).toBe("rgb(255, 0, 0)");
+    expect(stackColor({ ...view, palette }, 0)).toBe("rgb(32, 32, 32)");
+    expect(stackColor({ ...view, palette }, 0.5)).toBe("rgb(144, 16, 16)");
+    expect(boardColor({ palette })).toBe("rgb(32, 32, 32)");
+    expect(backgroundColor({ palette })).toBe("rgb(16, 16, 16)");
+  });
+
+  it("uses piece and stack overrides when set", () => {
+    const p = { ...palette, piece: "#123456", stack: "#abcdef" };
+    expect(pieceColor({ ...view, palette: p })).toBe("rgb(18, 52, 86)");
+    expect(stackColor({ ...view, palette: p }, 1)).toBe("rgb(171, 205, 239)");
+  });
+
+  it("defaults equal the built-in colours", () => {
+    expect(boardColor()).toBe(FIELD_COLOR);
+    expect(backgroundColor()).toBe(FIELD_COLOR);
   });
 });
