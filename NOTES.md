@@ -32,7 +32,8 @@ also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history
 
 ## Verification (2026-11-08)
 - `npm run typecheck`: pass.
-- `npm test`: 48 unit tests pass (engine, adaptation incl. 500-session bounds walk, storage, trial, cloud mapping).
+- `npm test`: 59 unit tests pass (engine, adaptation incl. 500-session bounds walk, storage, trial, cloud mapping,
+  auth-setup planning).
 - `npm run test:rules`: 10 tests pass on the real Firestore emulator (own-doc isolation, no backdating,
   no self-entitlement, field bounds, 7-day cut-off, entitled after trial, no delete, hub owner tree intact).
 - `npm run build`: static export to `out/`.
@@ -42,25 +43,55 @@ also a "Without glasses" full-colour mode. Source idea: `/workspace/grok-history
   email-link sign-in → trial badge → tough round adapts 3→2 / Relaxed→Gentle / 50%→45% → saved in
   Firestore → restored in a fresh session, email-link confirm on another device, trial backdated
   past 7 days → paywall → free play with no cloud write, Google sign-in via the emulator popup.
-- Not verified: anything against production Auth/Firestore (see below).
+- Not verified: anything against production Auth/Firestore (see "Missing / unverified").
 
-## Deploy (not done yet)
+## Deploy readiness (2026-11-08)
+Done (project `andrius-apps`, via the logged-in Firebase CLI owner account; no tokens read or printed):
+- Hosting site `amblyotetris` created (https://amblyotetris.web.app). `.firebaserc` maps hosting target
+  `amblyotetris` → site `amblyotetris`; `firebase.json` serves `out/` for that target. Nothing is deployed to it yet.
+- Auth: `amblyotetris.web.app` and `amblyotetris.firebaseapp.com` added to authorized domains (all 7 existing
+  domains kept). The Email/Password provider was off; it is now on with email link allowed (`passwordRequired`
+  false). Google sign-in was already on (not changed).
+- Firestore rules: the live production ruleset (released 2026-11-02) equals `../hub/firestore.rules`; the staged
+  `firestore.rules` contains every live/hub line and only adds the header comment + the Amblyotetris block.
+  `firebase deploy --only firestore:rules --dry-run` compiled it on the production compiler; not deployed.
+
+Helpers (both use firebase-tools' own authenticated client from the installed CLI, same as quire's
+`scripts/lib/firestore-cli.ts`, and refuse to run unless the CLI is logged in as the owner):
+- `node scripts/auth-setup.mjs [--apply] [--site <id>]`: reports/sets authorized domains for the site on the
+  `amblyotetris` target (only `amblyotetris*` sites accepted) and email-link sign-in, via the Identity Toolkit
+  Admin v2 config API. Re-reads and verifies after `--apply`. Planning logic is unit-tested (`scripts/auth-plan.test.ts`).
+- `node scripts/rules-check.mjs`: read-only; fails if any line of the live ruleset or of hub's file is missing
+  from the staged `firestore.rules`.
+
+### Coordinator deploy commands
 ```bash
 export PATH=/home/box/.local/jre21/bin:$HOME/.local/bin:$PATH
 cd /workspace/dev/amblyotetris
-npm ci && npm run build
-# 1. Hosting site (site IDs are global; if taken use amblyotetris-app and update .firebaserc)
-firebase hosting:sites:create amblyotetris --project andrius-apps
-# 2. Auth: authorize the new domains (existing quire helper, uses the logged-in CLI)
-(cd /workspace/dev/quire && npx tsx scripts/add-auth-domains.ts amblyotetris.web.app amblyotetris.firebaseapp.com)
-# 3. Auth: check Google + email-link sign-in; --apply turns email-link on if it is off
-ACCESS_TOKEN=… node scripts/auth-setup.mjs amblyotetris.web.app amblyotetris.firebaseapp.com
-ACCESS_TOKEN=… node scripts/auth-setup.mjs --apply amblyotetris.web.app amblyotetris.firebaseapp.com
-# 4. Firestore rules: add firebase/amblyotetris.rules.snippet to the project ruleset.
-#    Either paste it into hub/firestore.rules (and quire's copy) above the final deny block and deploy
-#    from there, or, after `npm run test:rules` passes against the current hub file, deploy this staged file:
+npm ci && npm run typecheck && npm test && npm run build
+node scripts/auth-setup.mjs                  # expect "pendingChanges": "none"
+# Firestore rules: only once hub's concurrent rules change has landed.
+#   Preferred: paste firebase/amblyotetris.rules.snippet into hub/firestore.rules above the final deny
+#   block and deploy from hub. Otherwise re-stage here (current hub file + snippet), then:
+node scripts/rules-check.mjs                 # must exit 0 (no live/hub line missing)
+npm run test:rules                           # emulator: game rules + hub owner tree intact
 firebase deploy --only firestore:rules --project andrius-apps
-# 5. Hosting
+# Hosting
 firebase deploy --only hosting:amblyotetris --project andrius-apps
+curl -s https://amblyotetris.web.app/__/firebase/init.json | grep -o '"projectId": *"[^"]*"'   # andrius-apps
 ```
-Until step 4 is live, signed-in players see "Your saved progress could not be loaded"; guest play is unaffected.
+Until the rules are live, signed-in players see "Your saved progress could not be loaded"; guest play is unaffected.
+
+### Missing / unverified
+- Not deployed: Hosting and Firestore rules (by instruction). `/__/firebase/init.json` on the new site returns
+  404 until the first Hosting release, so the production Firebase init is unverified.
+- No hosting dry-run: in firebase-tools 15.34.1 it creates an (unreleased) site version, so it was skipped.
+- Production sign-in not exercised (emulators only): email delivery from Firebase's default sender/template,
+  Google popup on amblyotetris.web.app. The app uses `authDomain` from init.json (`andrius-apps.firebaseapp.com`
+  expected); the redirect fallback (used only when popups are blocked) may fail in browsers that partition
+  third-party storage.
+- Project-wide side effect: with the Email/Password provider on, anyone can create unverified email/password
+  accounts through the public API. Hub/quire owner access requires `email_verified == true`, so it is unaffected;
+  such accounts could only create their own `amblyotetrisPlayers/{uid}` trial doc.
+- The firebase-tools `lib/` modules used by the helpers are not a semver-stable public API (checked against 15.34.1).
+- This repo has no git remote, so nothing was pushed.
