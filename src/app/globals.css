@@ -241,6 +241,25 @@ p {
   align-items: center;
   padding: 24px 0 56px;
 }
+.hero-glasses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 28px;
+}
+.hero-glasses figcaption {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.glasses-variants {
+  display: inline-flex;
+  gap: 6px;
+}
 .eyebrow {
   display: inline-block;
   font-size: 13px;

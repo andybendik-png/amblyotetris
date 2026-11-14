@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     images: [OG_IMAGE],
   },
   twitter: { card: "summary_large_image" },
+  verification: { google: "mgzAwm71z2aj58NhRu1O8cWrKErhabzXSZe92XaZPfo" },
 };
 
 export const viewport: Viewport = {

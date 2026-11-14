@@ -217,8 +217,8 @@ export function ColorDialog({ palette, profile, signedIn, onChange, onClose }: C
   const view = { ...profile, palette };
   const tint = pieceTint(profile);
   const rows: { key: keyof Palette; label: string; value: string; auto?: boolean }[] = [
-    { key: "red", label: "Red lens colour", value: palette.red },
-    { key: "cyan", label: "Cyan lens colour", value: palette.cyan },
+    { key: "red", label: "Red lens", value: palette.red },
+    { key: "cyan", label: "Cyan, green or blue lens", value: palette.cyan },
     { key: "background", label: "Background", value: cssToHex(backgroundColor(view)) },
     { key: "board", label: "Board", value: cssToHex(boardColor(view)) },
     { key: "piece", label: "Falling piece", value: cssToHex(pieceColor(view)), auto: palette.piece === null },

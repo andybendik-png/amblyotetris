@@ -58,7 +58,7 @@ export default function About() {
             <section id="glasses">
               <h2>Glasses and colours</h2>
               <p>
-                Any red/cyan glasses work. Before a round, tell the game which eye is weaker and which side the red lens is on.
+                Any two-colour 3D glasses work: red/cyan, red/green or red/blue. Before a round, tell the game which eye is weaker and which side the red lens is on.
                 A quick check shows two squares: with only your weaker eye open, one should stay dark and the other should fade
                 into the grey.
               </p>

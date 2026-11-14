@@ -6,6 +6,7 @@ import { FIELD_COLOR, pieceColor, stackColor } from "@/game/render";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { Glasses, LENS } from "@/components/Glasses";
 
 const JSON_LD = {
   "@context": "https://schema.org",
@@ -65,10 +66,20 @@ export default function Landing() {
         <main>
           <section className="hero" aria-labelledby="hero-title">
             <div>
+              <figure className="hero-glasses">
+                <Glasses left={LENS.red} right={LENS.cyan} width={220} title="Red/cyan 3D glasses" />
+                <figcaption>
+                  <span className="glasses-variants" aria-hidden="true">
+                    <Glasses left={LENS.red} right={LENS.green} width={44} />
+                    <Glasses left={LENS.red} right={LENS.blue} width={44} />
+                  </span>
+                  Red/cyan, red/green or red/blue glasses
+                </figcaption>
+              </figure>
               <span className="eyebrow">Tetris for amblyopia (lazy eye)</span>
               <h1 id="hero-title">One game. Two eyes. Both needed.</h1>
               <p className="lede">
-                Put on red/cyan glasses and the board splits between your eyes: your weaker eye sees the falling piece at
+                Put on 3D glasses and the board splits between your eyes: your weaker eye sees the falling piece at
                 full strength, your stronger eye sees the stack at a contrast you set. To land a piece, you need both
                 views together.
               </p>
@@ -233,8 +244,8 @@ export default function Landing() {
               <details>
                 <summary>What glasses do I need?</summary>
                 <p>
-                  Red/cyan anaglyph glasses, the common kind for 3D pictures. You choose which eye has the red lens in the
-                  game settings.
+                  Any two-colour 3D (anaglyph) glasses: red/cyan, red/green or red/blue. You choose which eye has the red
+                  lens in the game settings, and you can match the game&apos;s colours to your lenses under Colours.
                 </p>
               </details>
               <details>
