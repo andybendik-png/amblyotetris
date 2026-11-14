@@ -27,4 +27,5 @@ npm run build && npm run e2e:emu   # Auth :9199 + Firestore :8180, static server
 - Never edit `/workspace/dev/hub` or `/workspace/dev/quire`; rules changes are staged here and documented.
 - Keep `users/andybendik@gmail.com/**` rules byte-identical to hub's; game data lives only in `amblyotetrisPlayers/{uid}`.
 - No Firebase keys in the repo: Hosting `/__/firebase/init.json` at runtime, emulators on localhost.
-- Do not deploy, push or create remotes unless the brief says so. No screenshots unless asked.
+- Git: after committing on the working branch, push it and fast-forward merge it into `main`, then push `main` (owner's standing instruction). Do not deploy unless asked.
+- No screenshots, and do not ask about them unless absolutely necessary or the owner asks.
