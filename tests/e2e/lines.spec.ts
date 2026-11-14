@@ -119,7 +119,7 @@ test.describe("line clear", () => {
     const leftCol = (cells: Cell[]) => Math.min(...cells.map((c) => c[0]));
     await expect.poll(async () => leftCol((await readBoard(page)).piece)).toBe(leftCol(first.piece) - 1);
 
-    for (let n = 0; n < 60 && (await page.getByTestId("lines").textContent()) === "0"; n++) {
+    for (let n = 0; n < 60 && (await page.getByTestId("score").textContent()) === "0"; n++) {
       const b = await visiblePiece(page);
       const type = identify(b.piece);
       const { rot, dx } = plan(type, b.piece, b.stack);
@@ -128,7 +128,7 @@ test.describe("line clear", () => {
       await page.keyboard.press("Space");
       await page.waitForTimeout(200);
     }
-    await expect(page.getByTestId("lines")).not.toHaveText("0");
+    await expect(page.getByTestId("score")).not.toHaveText("0");
     // After the clear the board is redrawn with only field, stack and piece colours.
     await page.waitForTimeout(200);
     expect((await readBoard(page)).unknown).toBe(0);

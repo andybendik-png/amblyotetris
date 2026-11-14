@@ -4,7 +4,7 @@ import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { DEFAULT_ROUND_MS } from "@/game/engine";
 import { FIELD_COLOR, pieceColor, stackColor } from "@/game/render";
 import { TRIAL_DAYS } from "@/lib/trial";
-import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
 const roundMinutes = DEFAULT_ROUND_MS / 60000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -36,8 +36,8 @@ function HeroBoard() {
 export default function Landing() {
   return (
     <>
+      <SiteHeader />
       <div className="wrap">
-        <SiteHeader />
         <main>
           <section className="hero" aria-labelledby="hero-title">
             <div>
@@ -82,6 +82,51 @@ export default function Landing() {
                 <p>Your line rate and how long you lasted decide whether the next round gets harder, easier or stays the same.</p>
               </div>
             </div>
+          </section>
+
+          <section className="section" id="research" aria-labelledby="research-title">
+            <h2 id="research-title">What research has found</h2>
+            <p className="section-lede">
+              Dichoptic games, where each eye sees part of the picture, have been tested in several clinical studies. A short
+              summary of the published results:
+            </p>
+            <div className="grid-2">
+              <div className="card">
+                <h3>Adults</h3>
+                <ul className="study-list">
+                  <li>
+                    In a 2013 study, adults with amblyopia played a dichoptic version of Tetris for 1 hour a day for 2 weeks. Their
+                    weaker eye&apos;s sharpness and their 3D (stereo) vision improved more than in a group who played the same game
+                    with the stronger eye patched.
+                    <cite>Li et al., Current Biology, 2013</cite>
+                  </li>
+                  <li>
+                    A larger 2018 trial with older children, teenagers and adults playing at home for 6 weeks found similar small
+                    gains with the dichoptic game and with a placebo version of the game.
+                    <cite>Gao et al. (BRAVO), JAMA Ophthalmology, 2018</cite>
+                  </li>
+                </ul>
+              </div>
+              <div className="card">
+                <h3>Children</h3>
+                <ul className="study-list">
+                  <li>
+                    Children aged 4 to 10 who played a binocular iPad game for 2 weeks gained about 1.5 lines on an eye chart,
+                    compared with about 0.7 lines for children who wore a patch.
+                    <cite>Kelly et al., JAMA Ophthalmology, 2016</cite>
+                  </li>
+                  <li>
+                    In a 16-week trial of 385 children aged 5 to 12, a binocular game improved sharpness by about 1 line, a little
+                    less than patching (about 1.35 lines). Many children played less than planned.
+                    <cite>Holmes et al. (PEDIG), JAMA Ophthalmology, 2016</cite>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <p className="research-note">
+              In short: gains have been seen in both children and adults, mostly over weeks of regular play, and results depend
+              a lot on how consistently people play.
+            </p>
           </section>
 
           <section className="section" aria-labelledby="adapt-title">
@@ -191,12 +236,7 @@ export default function Landing() {
           </section>
         </main>
       </div>
-      <footer className="site-footer">
-        <div className="wrap">
-          <span>Amblyotetris</span>
-          <Link href="/play/">Play</Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

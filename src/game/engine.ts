@@ -44,9 +44,11 @@ export function collides(board: Board, p: ActivePiece): boolean {
   return false;
 }
 
+/** New piece placed so its top row is the first visible row: the whole shape appears at once. */
 export function spawnPiece(type: PieceType): ActivePiece {
   const size = BOX_SIZE[type];
-  return { type, rot: 0, x: Math.floor((COLS - size) / 2), y: 0 };
+  const top = Math.min(...SHAPES[type][0].map(([, cy]) => cy));
+  return { type, rot: 0, x: Math.floor((COLS - size) / 2), y: HIDDEN_ROWS - top };
 }
 
 export interface GameConfig {
@@ -143,9 +145,7 @@ export class Game {
       this.end("topout");
       return;
     }
-    // Drop one row straight away so the piece enters the visible field.
-    const down = { ...piece, y: piece.y + 1 };
-    this.active = collides(this.board, down) ? piece : down;
+    this.active = piece;
     this.gravityAcc = 0;
     this.lockAcc = 0;
     this.lockResets = 0;
@@ -209,20 +209,17 @@ export class Game {
     return false;
   }
 
-  /** Move down one row (1 point). Returns false if the piece is resting. */
+  /** Move down one row. Returns false if the piece is resting. Only line clears score. */
   softDrop(): boolean {
-    const moved = this.tryMove(0, 1);
-    if (moved) this.score += 1;
-    return moved;
+    return this.tryMove(0, 1);
   }
 
-  /** Drop to the floor and lock immediately (2 points per row). Returns rows dropped. */
+  /** Drop to the floor and lock immediately. Returns rows dropped. */
   hardDrop(): number {
     if (this.status !== "playing" || !this.active) return 0;
     const target = this.ghostY()!;
     const rows = target - this.active.y;
     this.active = { ...this.active, y: target };
-    this.score += rows * 2;
     this.lock();
     return rows;
   }

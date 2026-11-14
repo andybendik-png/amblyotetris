@@ -6,7 +6,14 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 (no 3D-Tetris chat `3138f261` exists on the box). Tetris only, no flashcards, no medical claims or disclaimers.
 
 ## Product
-- `/` landing: one CTA ("Play free now"), how it works, what adapts (bounds read from code), plans, FAQ.
+- Site nav (all pages): About the game, Research, Contact, Sign in / My account (live auth state, cached in
+  localStorage `amblyotetris.signedInAs` for instant render), Play. Mobile: menu button.
+- `/` landing: one CTA ("Play free now"), how it works, research summary (`#research`, cited studies), what adapts, plans, FAQ.
+- `/about/`: simple game description with an on-page contents nav. `/contact/`: form (topic, message, name) that opens
+  the visitor's email app addressed to the owner (static site, no backend).
+- Scoring: line clears only (100/300/500/800 × level); no points for soft or hard drops. No line counter in the HUD.
+- Pieces spawn fully visible. Next piece shown top-right in the falling-piece (weaker-eye) colour.
+- Colours: dialog opened from "Colours" on the setup panel or during a round (pauses the game while open).
 - `/play/`: guest play with no sign-up (manual speed / piece mix / eye balance, saved in localStorage).
 - Sign in (Google popup with redirect fallback, or email link) → 7-day no-card trial of adaptive
   training. Every finished round runs `adapt()` and the profile is saved to Firestore.

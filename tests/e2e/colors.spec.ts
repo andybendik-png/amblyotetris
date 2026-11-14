@@ -21,10 +21,15 @@ async function cellPixels(page: Page): Promise<number[][]> {
   }, COLS);
 }
 
+async function openColors(page: import("@playwright/test").Page) {
+  if (!(await page.getByTestId("colors").isVisible())) await page.getByTestId("open-colors").click();
+}
+
 test.describe("colours", () => {
   test("every colour is adjustable, used by the board, saved locally and resettable", async ({ page, isMobile }) => {
     const errors = watchConsole(page);
     await page.goto("/play/");
+    await openColors(page);
     const panel = page.getByTestId("colors");
     await expect(panel).toBeVisible();
     for (const k of ["red", "cyan", "background", "board", "piece", "stack"]) await expect(page.getByTestId(`color-${k}`)).toBeVisible();
@@ -44,10 +49,12 @@ test.describe("colours", () => {
 
     // Persists across a reload.
     await page.reload();
+    await openColors(page);
     await expect(page.getByTestId("color-board")).toHaveValue("#404040");
     await expect(page.getByTestId("color-piece")).toHaveValue("#00ff00");
 
     // The game draws with them.
+    await page.getByTestId("colors-done").click();
     await page.getByLabel("Speed").fill("1");
     await page.getByTestId("start").click();
     await expect(page.getByTestId("game")).toHaveCSS("background-color", "rgb(48, 48, 48)");
@@ -67,9 +74,10 @@ test.describe("colours", () => {
     else await page.keyboard.press("ArrowLeft");
     await expect.poll(leftCol).toBe(before - 1);
     await expectNoOverflow(page);
-    await page.getByRole("button", { name: "Quit round" }).click();
+    await page.getByRole("button", { name: "Quit", exact: true }).click();
 
     // Reset restores the defaults.
+    await openColors(page);
     await page.getByTestId("colors-reset").click();
     await expect(page.getByTestId("color-board")).toHaveValue(DEFAULT_PALETTE.board);
     await expect(page.getByTestId("color-red")).toHaveValue(DEFAULT_PALETTE.red);

@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import { BOUNDS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { backgroundColor, boardColor, pieceColor, pieceTint, stackColor } from "@/game/render";
@@ -70,15 +71,31 @@ interface SetupProps {
   adaptive: boolean;
   onChange: (p: Profile) => void;
   onStart: () => void;
+  onColors: () => void;
 }
 
-export function SetupPanel({ profile, palette, adaptive, onChange, onStart }: SetupProps) {
+const SwatchIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="3" y="3" width="8" height="8" fill="#e84a4a" />
+    <rect x="13" y="3" width="8" height="8" fill="#4ae8e8" />
+    <rect x="3" y="13" width="8" height="8" fill="#888" />
+    <rect x="13" y="13" width="8" height="8" fill="#d0d0d0" />
+  </svg>
+);
+
+export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onColors }: SetupProps) {
   const set = (patch: Partial<Profile>) => onChange({ ...profile, ...patch });
   const tint = pieceTint(profile);
 
   return (
     <section className="panel" aria-labelledby="setup-title" data-testid="setup">
-      <h2 id="setup-title">Next round</h2>
+      <div className="panel-head">
+        <h2 id="setup-title">Next round</h2>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onColors} data-testid="open-colors">
+          <SwatchIcon />
+          Colours
+        </button>
+      </div>
       <p className="muted">
         {adaptive
           ? "Adaptive training is on: speed, piece mix and eye balance are set from your last round."
@@ -110,7 +127,10 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart }: Se
         <span style={{ background: stackColor({ ...profile, palette }, 1) }} aria-hidden="true" />
         <p>
           Glasses check: with only your {eyeName(profile.weakEye)} eye open, the {tint.piece} square stays dark and the{" "}
-          {tint.stack} square fades into the grey. If it is the other way round, switch “Red lens is over”.
+          {tint.stack} square fades into the grey. If it is the other way round, switch “Red lens is over”.{" "}
+          <button type="button" className="link-btn" onClick={onColors}>
+            Adjust colours
+          </button>
         </p>
       </div>
 
@@ -180,10 +200,20 @@ interface ColorProps {
   profile: Profile;
   signedIn: boolean;
   onChange: (p: Palette) => void;
+  onClose: () => void;
 }
 
-/** Colour pickers for every game colour, saved on this device and, when signed in, to the account. */
-export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps) {
+/**
+ * Colour pickers for every game colour in a modal dialog, saved on this device and, when
+ * signed in, to the account. Used before a round and (with the game paused) during one.
+ */
+export function ColorDialog({ palette, profile, signedIn, onChange, onClose }: ColorProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal?.();
+    return () => d?.close?.();
+  }, []);
   const view = { ...profile, palette };
   const tint = pieceTint(profile);
   const rows: { key: keyof Palette; label: string; value: string; auto?: boolean }[] = [
@@ -196,8 +226,29 @@ export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps)
   ];
   const isDefault = JSON.stringify(palette) === JSON.stringify(DEFAULT_PALETTE);
   return (
-    <section className="panel colors-panel" aria-labelledby="colors-title" data-testid="colors">
-      <h2 id="colors-title">Colours</h2>
+    <dialog
+      ref={ref}
+      className="panel colors-panel"
+      aria-labelledby="colors-title"
+      data-testid="colors"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="panel-head">
+        <h2 id="colors-title">Colours</h2>
+        <button type="button" className="icon-btn" aria-label="Close colours" onClick={onClose}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div className="color-preview" style={{ background: boardColor(view) }} aria-hidden="true">
+        <span style={{ background: pieceColor(view) }} />
+        <span style={{ background: stackColor(view) }} />
+      </div>
       <p className="muted">
         {signedIn ? "Saved to your account and this device." : "Saved on this device."} Falling piece and stack follow the{" "}
         {tint.piece} and {tint.stack} lens colours until you pick your own.
@@ -219,10 +270,15 @@ export function ColorPanel({ palette, profile, signedIn, onChange }: ColorProps)
           </label>
         ))}
       </div>
-      <button type="button" className="btn btn-ghost" disabled={isDefault} onClick={() => onChange({ ...DEFAULT_PALETTE })} data-testid="colors-reset">
-        Reset colours to defaults
-      </button>
-    </section>
+      <div className="actions" style={{ marginTop: 0 }}>
+        <button type="button" className="btn btn-secondary" disabled={isDefault} onClick={() => onChange({ ...DEFAULT_PALETTE })} data-testid="colors-reset">
+          Reset to defaults
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onClose} data-testid="colors-done">
+          Done
+        </button>
+      </div>
+    </dialog>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLS, Game, HIDDEN_ROWS, LOCK_DELAY_MS, ROWS, cellsOf, collides, emptyBoard, gravityInterval } from "./engine";
+import { COLS, Game, HIDDEN_ROWS, LOCK_DELAY_MS, ROWS, cellsOf, collides, emptyBoard, gravityInterval, spawnPiece } from "./engine";
 import { PIECE_ID, SHAPES, type PieceType } from "./pieces";
 
 function fillRow(g: Game, y: number, gapX: number | null = null) {
@@ -28,7 +28,7 @@ describe("Game", () => {
     expect(g.active).not.toBeNull();
     expect(g.queue).toHaveLength(3);
     expect(g.status).toBe("playing");
-    expect(cellsOf(g.active!).some(([, y]) => y >= HIDDEN_ROWS)).toBe(true);
+    expect(cellsOf(g.active!).every(([, y]) => y >= HIDDEN_ROWS)).toBe(true);
   });
 
   it("is deterministic for a given seed", () => {
@@ -66,12 +66,19 @@ describe("Game", () => {
     expect(g.board.some((c) => c !== 0)).toBe(true);
   });
 
-  it("hard drop scores two points per row and locks at the floor", () => {
+  it("every piece type spawns fully visible", () => {
+    for (const t of ["I", "O", "T", "S", "Z", "J", "L"] as const) {
+      expect(cellsOf(spawnPiece(t)).every(([, y]) => y >= HIDDEN_ROWS)).toBe(true);
+      expect(Math.min(...cellsOf(spawnPiece(t)).map(([, y]) => y))).toBe(HIDDEN_ROWS);
+    }
+  });
+
+  it("dropping pieces scores nothing, and hard drop locks at the floor", () => {
     const g = new Game({ startLevel: 1, complexity: 3, seed: 9 });
     const ghost = g.ghostY()!;
     const rows = g.hardDrop();
     expect(rows).toBe(ghost - (ghost - rows));
-    expect(g.score).toBe(rows * 2);
+    expect(g.score).toBe(0);
     expect(g.pieces).toBe(1);
   });
 
@@ -85,7 +92,7 @@ describe("Game", () => {
     const before = g.score;
     const rows = g.hardDrop();
     expect(g.lines).toBe(1);
-    expect(g.score - before).toBe(rows * 2 + 100 * 2);
+    expect(g.score - before).toBe(100 * 2);
     // The marker moved down one row.
     expect(g.board[(ROWS - 1) * COLS + 5]).toBe(PIECE_ID.T);
   });
@@ -96,7 +103,7 @@ describe("Game", () => {
     g.active = { type: "I", rot: 1, x: 7, y: 2 }; // vertical I in column 9
     const rows = g.hardDrop();
     expect(g.lines).toBe(4);
-    expect(g.score).toBe(rows * 2 + 800);
+    expect(g.score).toBe(800);
     expect(g.lastClear).toEqual({ rows: [ROWS - 4, ROWS - 3, ROWS - 2, ROWS - 1], atMs: 0 });
     expect(g.board.slice((ROWS - 4) * COLS).every((c) => c === 0)).toBe(true);
   });

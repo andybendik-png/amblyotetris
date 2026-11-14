@@ -1,4 +1,5 @@
 import { COLS, HIDDEN_ROWS, VISIBLE_ROWS, cellsOf, type Game, type GameSnapshot } from "./engine";
+import { SHAPES, type PieceType } from "./pieces";
 import type { Eye } from "./adaptation";
 import { DEFAULT_PALETTE, hexToRgb, rgbCss, type Palette } from "./palette";
 
@@ -120,4 +121,27 @@ export function drawBoard(canvas: HTMLCanvasElement, s: GameSnapshot, view: View
       .map(([x, y]): [number, number] => [x, y - HIDDEN_ROWS]);
     fillCells(ctx, cells, size, pieceColor(view));
   }
+}
+
+/** Next-piece preview: the shape centred on the board colour, in the weaker eye's piece colour. */
+export function drawNext(canvas: HTMLCanvasElement, type: PieceType | undefined, view: ViewOptions): void {
+  const ctx = fitCanvas(canvas);
+  if (!ctx) return;
+  ctx.fillStyle = boardColor(view);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!type) return;
+  const cells = SHAPES[type][0];
+  const xs = cells.map(([x]) => x);
+  const ys = cells.map(([, y]) => y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const w = Math.max(...xs) - minX + 1;
+  const h = Math.max(...ys) - minY + 1;
+  const size = Math.min(canvas.width, canvas.height) / 4.6;
+  const ox = (canvas.width - w * size) / 2;
+  const oy = (canvas.height - h * size) / 2;
+  ctx.save();
+  ctx.translate(ox, oy);
+  fillCells(ctx, cells.map(([x, y]): [number, number] => [x - minX, y - minY]), size, pieceColor(view));
+  ctx.restore();
 }

@@ -2,19 +2,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Game } from "@/game/engine";
 import type { GameResult, Profile } from "@/game/adaptation";
-import { backgroundColor, CLEAR_FLASH_MS, drawBoard, type ViewOptions } from "@/game/render";
+import { backgroundColor, boardColor, CLEAR_FLASH_MS, drawBoard, drawNext, type ViewOptions } from "@/game/render";
 import type { Palette } from "@/game/palette";
+import { ColorDialog } from "./Panels";
 
 interface Props {
   profile: Profile;
   palette: Palette;
+  signedIn: boolean;
+  onPaletteChange: (p: Palette) => void;
   onEnd: (result: GameResult) => void;
   onQuit: () => void;
 }
 
 interface Hud {
   score: number;
-  lines: number;
   leftMs: number;
   paused: boolean;
 }
@@ -58,18 +60,27 @@ const TOUCH: { label: string; d: string[]; hold?: Hold; tap?: Tap }[] = [
   { label: "Hard drop", d: ["m7 6 5 5 5-5", "m7 13 5 5 5-5"], tap: "hard" },
 ];
 
-export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
+export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, onQuit }: Props) {
   const boardRef = useRef<HTMLCanvasElement>(null);
+  const nextRef = useRef<HTMLCanvasElement>(null);
+  const [colorsOpen, setColorsOpen] = useState(false);
+  const colorsOpenRef = useRef(false);
+  colorsOpenRef.current = colorsOpen;
+  /** Set when colours change so the next frame redraws even if the game state did not. */
+  const dirty = useRef(false);
   const gameRef = useRef<Game | null>(null);
   const endedRef = useRef(false);
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
-  const [hud, setHud] = useState<Hud>({ score: 0, lines: 0, leftMs: 0, paused: false });
+  const [hud, setHud] = useState<Hud>({ score: 0, leftMs: 0, paused: false });
   const [held, setHeld] = useState<Hold | null>(null);
 
   const view: ViewOptions = { weakEye: profile.weakEye, redEye: profile.redEye, fellowContrast: profile.fellowContrast, palette };
   const viewRef = useRef(view);
   viewRef.current = view;
+  useEffect(() => {
+    dirty.current = true;
+  }, [palette]);
 
   if (!gameRef.current) {
     gameRef.current = new Game({ startLevel: profile.speed, complexity: profile.complexity });
@@ -162,18 +173,20 @@ export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
       g.tick(dt);
       const clear = g.lastClear;
       const flashNow = !!clear && g.elapsedMs - clear.atMs < CLEAR_FLASH_MS;
-      if (boardRef.current && (g.version !== drawn || flashNow || flashing)) {
+      if (boardRef.current && (g.version !== drawn || flashNow || flashing || dirty.current)) {
         drawBoard(boardRef.current, g.snapshot(), viewRef.current, clear);
+        if (nextRef.current) drawNext(nextRef.current, g.queue[0], viewRef.current);
         drawn = g.version;
         flashing = flashNow;
+        dirty.current = false;
       }
       if (t - hudAt > 200 || g.version !== hudVersion) {
         hudAt = t;
         hudVersion = g.version;
-        setHud({ score: g.score, lines: g.lines, leftMs: g.config.roundMs - g.elapsedMs, paused: g.status === "paused" });
+        setHud({ score: g.score, leftMs: g.config.roundMs - g.elapsedMs, paused: g.status === "paused" });
       }
       if (g.status === "over") {
-        setHud({ score: g.score, lines: g.lines, leftMs: g.config.roundMs - g.elapsedMs, paused: false });
+        setHud({ score: g.score, leftMs: g.config.roundMs - g.elapsedMs, paused: false });
         if (!endedRef.current) {
           endedRef.current = true;
           onEndRef.current({
@@ -205,6 +218,7 @@ export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
   // Keyboard: arrows or WASD, Up/W/X rotate, Z rotate back, Space hard drop, P/Esc pause.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (colorsOpenRef.current) return; // the colour dialog has the keyboard
       if (e.code === "KeyP" || e.code === "Escape") {
         e.preventDefault();
         if (!e.repeat) togglePause();
@@ -241,6 +255,19 @@ export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
     };
   }, [syncHolds, tap, togglePause, releaseAll]);
 
+  const resumeAfterColors = useRef(false);
+  const openColors = () => {
+    const g = gameRef.current!;
+    releaseAll();
+    resumeAfterColors.current = g.status === "playing";
+    g.pause();
+    setColorsOpen(true);
+  };
+  const closeColors = () => {
+    setColorsOpen(false);
+    if (resumeAfterColors.current) gameRef.current?.resume();
+  };
+
   const pressTouch = (b: (typeof TOUCH)[number]) => (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     if (b.tap) {
@@ -263,24 +290,28 @@ export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
       <h1 className="sr-only">Amblyotetris</h1>
       <section className="stage-side" aria-label="Score and controls">
         <p className="stage-score">
-          Score : <span data-testid="score">{hud.score}</span>
+          <span className="stage-score-label">Score</span> <span data-testid="score">{hud.score}</span>
         </p>
         <div className="stage-actions">
           <button type="button" className="stage-btn" aria-pressed={hud.paused} onClick={togglePause} data-testid="pause">
             {hud.paused ? "Resume" : "Pause"}
           </button>
+          <button type="button" className="stage-btn" onClick={openColors} data-testid="game-colors">
+            Colours
+          </button>
           <button type="button" className="stage-btn" onClick={onQuit}>
-            Quit round
+            Quit
           </button>
           <span className="stage-ticker" aria-label="Time left" data-testid="time">
             {fmt(hud.leftMs)}
           </span>
-          <span className="stage-ticker" aria-label="Lines cleared">
-            Lines <span data-testid="lines">{hud.lines}</span>
-          </span>
         </div>
         <p className="stage-keys">← → or A D move · ↑ W X rotate · Z rotate back · ↓ S soft drop · Space hard drop · P pause</p>
       </section>
+      <div className="stage-next" style={{ background: boardColor(view) }}>
+        <span className="sr-only">Next piece</span>
+        <canvas ref={nextRef} aria-hidden="true" data-testid="next" />
+      </div>
       <div className="stage-play">
         <div className="stage-well">
           <canvas ref={boardRef} aria-label="Playfield" role="img" data-testid="board" />
@@ -303,6 +334,9 @@ export function GameBoard({ profile, palette, onEnd, onQuit }: Props) {
           </button>
         ))}
       </div>
+      {colorsOpen && (
+        <ColorDialog palette={palette} profile={profile} signedIn={signedIn} onChange={onPaletteChange} onClose={closeColors} />
+      )}
     </main>
   );
 }

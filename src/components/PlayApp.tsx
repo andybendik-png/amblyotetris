@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { applyResult, DEFAULT_PROFILE, type Adaptation, type GameResult, type Profile } from "@/game/adaptation";
 import { loadProfile, saveProfile } from "@/game/storage";
@@ -21,7 +20,7 @@ import {
 } from "@/lib/firebase";
 import { AccountPanel, type AuthAvailability } from "./AccountPanel";
 import { GameBoard } from "./GameBoard";
-import { ColorPanel, Paywall, ResultPanel, SetupPanel } from "./Panels";
+import { ColorDialog, Paywall, ResultPanel, SetupPanel } from "./Panels";
 import { loadPalette, savePalette, type Palette } from "@/game/palette";
 import { SiteHeader } from "./SiteHeader";
 
@@ -56,6 +55,7 @@ export function PlayApp() {
   const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [colorsOpen, setColorsOpen] = useState(false);
   const paywallShown = useRef(false);
 
   const trial: TrialStatus | null = player ? trialStatus(player.trialStartedAtMs, now, player.entitled) : null;
@@ -122,7 +122,7 @@ export function PlayApp() {
         }
       })
       .catch(() => setAvailability("unavailable"));
-    if (new URLSearchParams(window.location.search).has("signin")) {
+    if (new URLSearchParams(window.location.search).has("signin") || window.location.hash === "#account") {
       window.setTimeout(() => document.getElementById("account")?.scrollIntoView({ block: "start" }), 50);
     }
     return () => {
@@ -223,16 +223,22 @@ export function PlayApp() {
   };
 
   if (view === "game") {
-    return <GameBoard key={roundKey} profile={profile} palette={palette} onEnd={onEnd} onQuit={() => setView("setup")} />;
+    return (
+      <GameBoard
+        key={roundKey}
+        profile={profile}
+        palette={palette}
+        signedIn={!!user}
+        onPaletteChange={changePalette}
+        onEnd={onEnd}
+        onQuit={() => setView("setup")}
+      />
+    );
   }
 
   return (
     <div className="play-shell">
-      <div className="wrap">
-        <SiteHeader>
-          <Link href="/">About</Link>
-        </SiteHeader>
-      </div>
+      <SiteHeader />
       <main className="play-main">
         <div className="wrap">
           {view === "paywall" && trial && <Paywall profile={profile} trial={trial} onFreePlay={() => setView("setup")} />}
@@ -250,9 +256,24 @@ export function PlayApp() {
                     onSignIn={gotoSignIn}
                   />
                 ) : (
-                  <SetupPanel profile={profile} palette={palette} adaptive={adaptive} onChange={changeSettings} onStart={start} />
+                  <SetupPanel
+                    profile={profile}
+                    palette={palette}
+                    adaptive={adaptive}
+                    onChange={changeSettings}
+                    onStart={start}
+                    onColors={() => setColorsOpen(true)}
+                  />
                 )}
-                {view === "setup" && <ColorPanel palette={palette} profile={profile} signedIn={!!user} onChange={changePalette} />}
+                {colorsOpen && (
+                  <ColorDialog
+                    palette={palette}
+                    profile={profile}
+                    signedIn={!!user}
+                    onChange={changePalette}
+                    onClose={() => setColorsOpen(false)}
+                  />
+                )}
               </div>
               <div>
                 <AccountPanel

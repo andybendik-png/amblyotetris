@@ -62,10 +62,11 @@ test.describe("guest play", () => {
     await expect(page.getByTestId("time")).toHaveText(paused!);
     await page.getByTestId("pause").click();
 
-    // One hard drop scores 2 points per row.
+    // Dropping a piece scores nothing; only cleared rows do.
     if (isMobile) await page.getByRole("button", { name: "Hard drop" }).tap();
     else await page.keyboard.press("Space");
-    await expect(page.getByTestId("score")).not.toHaveText("0");
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId("score")).toHaveText("0");
 
     await topOut(page, isMobile);
     await expect(page.getByTestId("verdict")).toHaveText("Tough round");
@@ -89,12 +90,12 @@ test.describe("guest play", () => {
     await page.getByTestId("start").click();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByTestId("score")).toHaveText("2"); // 1 point per soft-drop row
+    await expect(page.getByTestId("score")).toHaveText("0"); // moving down scores nothing
     await page.keyboard.press("KeyP");
     await expect(page.getByTestId("pause")).toHaveText("Resume");
     await page.keyboard.press("KeyP");
     await expect(page.getByTestId("pause")).toHaveText("Pause");
-    await page.getByRole("button", { name: "Quit round" }).click();
+    await page.getByRole("button", { name: "Quit", exact: true }).click();
     await expect(page.getByTestId("setup")).toBeVisible();
   });
 });

@@ -135,13 +135,19 @@ test("an email link opened without the remembered address asks to confirm it", a
   expect(errors).toEqual([]);
 });
 
+async function openColors(page: import("@playwright/test").Page) {
+  if (!(await page.getByTestId("colors").isVisible())) await page.getByTestId("open-colors").click();
+}
+
 test("colours sync to the account: local colours upload on sign-in and come back from the cloud", async ({ page, isMobile }) => {
   const errors = watchConsole(page);
   // Guest colours on this device before signing in.
   await page.goto("/play/");
+  await openColors(page);
   await page.getByTestId("color-board").fill("#404040");
   const email = `colors-${isMobile ? "m" : "d"}@example.com`;
   await signInWithEmailLink(page, email);
+  await openColors(page);
   await expect(page.getByTestId("color-board")).toHaveValue("#404040");
   await expect.poll(async () => (await listPlayers())[0]?.fields.colors?.mapValue?.fields.board?.stringValue).toBe("#404040");
 
@@ -156,6 +162,7 @@ test("colours sync to the account: local colours upload on sign-in and come back
     for (const k of Object.keys(localStorage)) if (k.startsWith("amblyotetris.colors")) localStorage.removeItem(k);
   });
   await page.reload();
+  await openColors(page);
   await expect(page.getByTestId("color-board")).toHaveValue("#404040");
   await expect(page.getByTestId("color-piece")).toHaveValue("#00ff00");
   await expectNoOverflow(page);
