@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { pageOg } from "@/lib/site";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import { ContactForm } from "@/components/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact | Amblyotetris",
-  description: "Suggest a feature, ask a question or report a problem with Amblyotetris.",
+  title: "Contact",
+  description: "Suggest a feature, ask a question or report a problem with Amblyotetris, the red/cyan glasses Tetris game.",
+  alternates: { canonical: "/contact/" },
+  openGraph: pageOg("/contact/", "Contact | Amblyotetris", "Suggest a feature, ask a question or report a problem with Amblyotetris, the red/cyan glasses Tetris game."),
 };
 
 export default function Contact() {

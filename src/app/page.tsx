@@ -5,6 +5,29 @@ import { DEFAULT_ROUND_MS } from "@/game/engine";
 import { FIELD_COLOR, pieceColor, stackColor } from "@/game/render";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, inLanguage: "en" },
+    {
+      "@type": ["VideoGame", "WebApplication"],
+      "@id": `${SITE_URL}/#game`,
+      name: SITE_NAME,
+      url: `${SITE_URL}/play/`,
+      description:
+        "Dichoptic Tetris for amblyopia (lazy eye), played with red/cyan glasses: the falling piece is shown to the weaker eye and the stack to the stronger eye.",
+      genre: "Puzzle",
+      gamePlatform: "Web browser",
+      applicationCategory: "GameApplication",
+      operatingSystem: "Any",
+      playMode: "SinglePlayer",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+  ],
+};
 
 const roundMinutes = DEFAULT_ROUND_MS / 60000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -36,12 +59,13 @@ function HeroBoard() {
 export default function Landing() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <SiteHeader />
       <div className="wrap">
         <main>
           <section className="hero" aria-labelledby="hero-title">
             <div>
-              <span className="eyebrow">Tetris for red/cyan glasses</span>
+              <span className="eyebrow">Tetris for amblyopia (lazy eye)</span>
               <h1 id="hero-title">One game. Two eyes. Both needed.</h1>
               <p className="lede">
                 Put on red/cyan glasses and the board splits between your eyes: your weaker eye sees the falling piece at
@@ -198,6 +222,14 @@ export default function Landing() {
           <section className="section" aria-labelledby="faq-title">
             <h2 id="faq-title">Questions</h2>
             <div className="faq">
+              <details>
+                <summary>What is amblyopia?</summary>
+                <p>
+                  Amblyopia, often called lazy eye, is when one eye sees less sharply than the other because the brain relies
+                  mostly on the stronger eye. Amblyotetris shows each eye a different part of the game, so the weaker eye has
+                  to take part.
+                </p>
+              </details>
               <details>
                 <summary>What glasses do I need?</summary>
                 <p>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOg } from "@/lib/site";
 import Link from "next/link";
 import { BOUNDS } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
@@ -7,8 +8,10 @@ import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "About the game | Amblyotetris",
-  description: "How Amblyotetris works: red/cyan glasses, controls, colours, scoring and adaptive training.",
+  title: "About the game",
+  description: "How Amblyotetris works: dichoptic Tetris for amblyopia (lazy eye) with red/cyan glasses. Glasses and colours, controls, scoring and adaptive training.",
+  alternates: { canonical: "/about/" },
+  openGraph: pageOg("/about/", "About the game | Amblyotetris", "How Amblyotetris works: dichoptic Tetris for amblyopia (lazy eye) with red/cyan glasses. Glasses and colours, controls, scoring and adaptive training."),
 };
 
 const roundMinutes = DEFAULT_ROUND_MS / 60000;

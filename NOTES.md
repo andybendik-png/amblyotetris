@@ -25,6 +25,15 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
   `validProfile` uses `keys().hasOnly([...])` with no colour field, and the rules are not to be edited here.
   Cloud sync would need a `colors` key added to that list (rules change via hub).
 
+## SEO
+- `SITE_URL` in `src/lib/site.ts` (https://amblyotetris.web.app) drives `metadataBase`, canonicals, sitemap and robots.
+- Every page: unique title/description, canonical (with trailing slash, matching Hosting's `trailingSlash`), Open Graph +
+  Twitter card with `public/og.png` (1200×630). 404 is `noindex`.
+- `/robots.txt` (allow all + sitemap) and `/sitemap.xml` are generated at build (`src/app/robots.ts`, `sitemap.ts`).
+- Landing has JSON-LD (WebSite + VideoGame/WebApplication, free) and an FAQ entry on amblyopia.
+- Checked with superstatic (Hosting's serving engine): robots/sitemap/og.png 200, `/about` → 301 `/about/`.
+- Owner to do: verify the site in Google Search Console and submit `sitemap.xml`.
+
 ## Adaptive rule (`src/game/adaptation.ts`)
 - performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (speed − 1).
 - Good (≥ 0.85, no top-out) → every setting one step harder. Tough (< 0.5, or top-out before half the round)
