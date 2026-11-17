@@ -33,8 +33,13 @@ const player = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@e
 beforeAll(async () => {
   const hub = readFileSync("../hub/firestore.rules", "utf8");
   const staged = readFileSync("firestore.rules", "utf8");
-  // The staged file must keep every hub/quire rule line verbatim.
-  for (const line of hub.split("\n").filter((l) => l.trim())) expect(staged).toContain(line);
+  // The staged file must keep every hub/quire rule line verbatim. Hub already carries a copy of the
+  // Amblyotetris block; that block is staged here (firebase/amblyotetris.rules.snippet), so it may differ.
+  const hubOwn = hub.replace(/\n[^\n]*---- Amblyotetris[\s\S]*?---- end Amblyotetris ----/, "");
+  expect(hubOwn).toContain("match /users/{userEmail}/{document=**}");
+  for (const line of hubOwn.split("\n").filter((l) => l.trim())) expect(staged).toContain(line);
+  const block = staged.match(/ *\/\/ ---- Amblyotetris[\s\S]*?---- end Amblyotetris ----\n/)?.[0];
+  expect(block).toBe(readFileSync("firebase/amblyotetris.rules.snippet", "utf8"));
   env = await initializeTestEnvironment({
     projectId: "demo-amblyotetris-rules",
     firestore: { rules: staged, host: "127.0.0.1", port: 8180 },
@@ -89,7 +94,22 @@ describe("amblyotetrisPlayers", () => {
     await assertFails(updateDoc(ref, { ...ok, mode: "cheat" }));
     await assertFails(updateDoc(ref, { ...ok, history: Array.from({ length: 31 }, () => ({})) }));
     await assertFails(updateDoc(ref, { ...ok, nickname: "x" }));
+    // Speed-up settings: optional (older docs lack them), bounded when present.
+    await assertSucceeds(updateDoc(ref, { ...ok, speedUpEveryMs: 30000, speedUpStep: 3 }));
+    await assertSucceeds(updateDoc(ref, { ...ok, speedUpEveryMs: 300000, speedUpStep: 1 }));
+    await assertFails(updateDoc(ref, { ...ok, speedUpEveryMs: 45000 }));
+    await assertFails(updateDoc(ref, { ...ok, speedUpStep: 4 }));
+    await assertFails(updateDoc(ref, { ...ok, speedUpStep: 0 }));
+    await assertFails(updateDoc(ref, { ...ok, speedUpStep: 1.5 }));
     await assertFails(updateDoc(ref, { ...profile(), updatedAt: daysAgo(3) }));
+  });
+
+  it("documents saved before the speed-up settings existed still update", async () => {
+    const { speedUpEveryMs: _e, speedUpStep: _s, ...legacy } = profile();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), PLAYERS, "dave"), { ...legacy, trialStartedAt: daysAgo(1), updatedAt: daysAgo(1) });
+    });
+    await assertSucceeds(updateDoc(doc(player("dave"), PLAYERS, "dave"), { ...legacy, speed: 4, updatedAt: serverTimestamp() }));
   });
 
   it("saves are allowed during the 7-day trial and blocked after it", async () => {

@@ -184,10 +184,10 @@ export function PlayApp() {
             setPlayer((p) => (p ? { ...p, profile: a.next } : p));
             setSaveNote("Saved to your account.");
           })
-          .catch(() => setSaveNote("Could not save to your account. This round is kept on this device until you reload."));
+          .catch(() => setSaveNote("Could not save to your account. This game is kept on this device until you reload."));
       } else {
         const ok = saveProfile(a.next);
-        setSaveNote(ok ? null : "This browser is not allowing local saves, so this round will not be remembered.");
+        setSaveNote(ok ? null : "This browser is not allowing local saves, so this game will not be remembered.");
       }
     },
     [profile, adaptive, fb, user],
@@ -311,7 +311,7 @@ export function PlayApp() {
                     <h2 id="progress-title">Your progress</h2>
                     <div className="stats">
                       <div className="stat">
-                        <span className="stat-label">Rounds</span>
+                        <span className="stat-label">Games</span>
                         <span className="stat-value" data-testid="games-played">{profile.gamesPlayed}</span>
                       </div>
                       <div className="stat">

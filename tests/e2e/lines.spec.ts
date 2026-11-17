@@ -107,7 +107,7 @@ test.describe("line clear", () => {
   test("the piece moves and a full row clears", async ({ page, isMobile }) => {
     const errors = watchConsole(page);
     await page.goto("/play/");
-    await page.getByLabel("Speed").fill("1");
+    await page.getByLabel("Speed", { exact: true }).fill("1");
     await page.getByTestId("start").click();
     await expect(page.getByTestId("game")).toBeVisible();
     await expectNoOverflow(page);

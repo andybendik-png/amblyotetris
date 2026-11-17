@@ -1,4 +1,13 @@
-import { BOUNDS, DEFAULT_PROFILE, HISTORY_LIMIT, clamp, type Eye, type Profile, type SessionRecord } from "./adaptation";
+import {
+  BOUNDS,
+  DEFAULT_PROFILE,
+  HISTORY_LIMIT,
+  SPEED_UP_EVERY_OPTIONS_MS,
+  clamp,
+  type Eye,
+  type Profile,
+  type SessionRecord,
+} from "./adaptation";
 
 export const STORAGE_KEY = "amblyotetris.profile.v1";
 
@@ -18,6 +27,11 @@ function browserStore(): KeyValueStore | null {
 
 const num = (v: unknown, fallback: number, min: number, max: number): number =>
   typeof v === "number" && Number.isFinite(v) ? clamp(v, min, max) : fallback;
+/** Snap to the nearest allowed speed-up interval; older saves without one get the default. */
+const speedUpEvery = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v)
+    ? SPEED_UP_EVERY_OPTIONS_MS.reduce((best, o) => (Math.abs(o - v) < Math.abs(best - v) ? o : best), SPEED_UP_EVERY_OPTIONS_MS[0])
+    : DEFAULT_PROFILE.speedUpEveryMs;
 const isEye = (v: unknown): v is Eye => v === "left" || v === "right";
 
 function sanitizeRecord(r: unknown): SessionRecord | null {
@@ -53,6 +67,8 @@ export function sanitizeProfile(raw: unknown): Profile {
     complexity: Math.round(num(o.complexity, DEFAULT_PROFILE.complexity, BOUNDS.complexity.min, BOUNDS.complexity.max)),
     fellowContrast:
       Math.round(num(o.fellowContrast, DEFAULT_PROFILE.fellowContrast, BOUNDS.fellowContrast.min, BOUNDS.fellowContrast.max) * 100) / 100,
+    speedUpEveryMs: speedUpEvery(o.speedUpEveryMs),
+    speedUpStep: Math.round(num(o.speedUpStep, DEFAULT_PROFILE.speedUpStep, BOUNDS.speedUpStep.min, BOUNDS.speedUpStep.max)),
     weakEye: isEye(o.weakEye) ? o.weakEye : DEFAULT_PROFILE.weakEye,
     redEye: isEye(o.redEye) ? o.redEye : DEFAULT_PROFILE.redEye,
     calibrated: o.calibrated === true,

@@ -37,7 +37,7 @@ export async function expectNoPlaceholders(page: Page) {
   expect(text.match(PLACEHOLDER)?.[0] ?? null).toBeNull();
 }
 
-/** Hard-drop pieces until the round ends (a quick top-out). */
+/** Hard-drop pieces until the game ends (a quick top-out). */
 export async function topOut(page: Page, mobile: boolean) {
   const drop = page.getByRole("button", { name: "Hard drop" });
   for (let i = 0; i < 80; i++) {

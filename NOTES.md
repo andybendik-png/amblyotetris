@@ -11,12 +11,16 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 - `/` landing: one CTA ("Play free now"), how it works, research summary (`#research`, cited studies), what adapts, plans, FAQ.
 - `/about/`: simple game description with an on-page contents nav. `/contact/`: form (topic, message, name) that opens
   the visitor's email app addressed to the owner (static site, no backend).
-- Scoring: line clears only (100/300/500/800 × level); no points for soft or hard drops. No line counter in the HUD.
+- One continuous game: no time limit, it ends only on top-out. Level = min(20, start level + floor(elapsed / "Speed up
+  every") × "Speed increase"), timer-based only. Settings: speed up every 0.5/1/2/3/5 min (default 1), speed increase
+  +1–3 levels (default 1); saved in the profile (localStorage and Firestore `speedUpEveryMs`, `speedUpStep`).
+- HUD: score, time played, current level.
+- Scoring: line clears only (100/300/500/800 × current level); no points for soft or hard drops. No line counter in the HUD.
 - Pieces spawn fully visible. Next piece shown top-right in the falling-piece (weaker-eye) colour.
-- Colours: dialog opened from "Colours" on the setup panel or during a round (pauses the game while open).
+- Colours: dialog opened from "Colours" on the setup panel or during a game (pauses the game while open).
 - `/play/`: guest play with no sign-up (manual speed / piece mix / eye balance, saved in localStorage).
 - Sign in (Google popup with redirect fallback, or email link) → 7-day no-card trial of adaptive
-  training. Every finished round runs `adapt()` and the profile is saved to Firestore.
+  training. Every finished game runs `adapt()` and the profile is saved to Firestore.
 - After 7 days: paywall screen (progress summary, disabled "Subscribe (not available yet)", "Keep playing
   free"). No payment integration. Free play continues; nothing more is saved to the cloud.
 - Colours (`src/game/palette.ts`, "Colours" panel on `/play/`): red lens, cyan lens, background, board,
@@ -35,11 +39,15 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 - Owner to do: verify the site in Google Search Console and submit `sitemap.xml`.
 
 ## Adaptive rule (`src/game/adaptation.ts`)
-- performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (speed − 1).
-- Good (≥ 0.85, no top-out) → every setting one step harder. Tough (< 0.5, or top-out before half the round)
-  → one step easier. Otherwise hold.
+- Runs after each game (games are endless and end on top-out); it sets the next game's starting speed, piece mix and contrast.
+- performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (starting speed − 1);
+  survival = min(1, time lasted / 3 min).
+- Tough (top-out within the first 2 minutes, or performance < 0.5) → every setting one step easier.
+  Good (≥ 0.85, having lasted 2 minutes or more) → one step harder. Otherwise hold.
+- The speed-up timer and step are the player's own settings and are never adapted.
 - Bounds: speed 1–12 (step 1), piece mix 1–5 (Gentle…Expert), stronger-eye contrast 0.10–1.00 (step 0.05).
-  Same bounds are enforced in Firestore rules.
+  Same bounds are enforced in Firestore rules, plus `speedUpEveryMs` ∈ {30000, 60000, 120000, 180000, 300000} and
+  `speedUpStep` 1–3 (both optional so older documents still save).
 
 ## Firebase
 - Project `andrius-apps`. No keys in the repo or bundle: on Hosting the app reads `/__/firebase/init.json`.
@@ -49,6 +57,8 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
   `mode: "dichoptic"` (`DOC_MODE` in `src/lib/cloud.ts`) so the rules did not change. `trialStartedAt` = server timestamp on create, immutable;
   `entitled` can only be set by an admin (bypassing rules). Saves are rejected by rules after 7 days unless entitled.
 - Rules: `firestore.rules` = hub/quire rules verbatim + the block in `firebase/amblyotetris.rules.snippet`.
+  2026-11-17: the snippet gained the optional `speedUpEveryMs` / `speedUpStep` fields (and was re-synced with the staged
+  block, which already had `colors`). Needs a rules deploy before signed-in saves include them.
   The rules test fails if any line of `../hub/firestore.rules` is missing from the staged file.
   Hub/quire files were not edited. The owner tree `users/andybendik@gmail.com/**` is unchanged.
 
@@ -62,7 +72,7 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 - `npm run e2e:emu`: 17 Playwright tests pass headless at 390×844 and 1280×800, against the real Auth +
   Firestore emulators: landing (CTA above the fold, no overflow, no placeholder text, no console errors),
   404, guest play (glasses check, piece moves and a row clears via a canvas-reading bot, sliders, pause, hard drop, top-out, local persistence), keyboard,
-  email-link sign-in → trial badge → tough round adapts 3→2 / Relaxed→Gentle / 50%→45% → saved in
+  email-link sign-in → trial badge → tough game adapts 3→2 / Relaxed→Gentle / 50%→45% → saved in
   Firestore → restored in a fresh session, email-link confirm on another device, trial backdated
   past 7 days → paywall → free play with no cloud write, Google sign-in via the emulator popup.
 - Not verified: anything against production Auth/Firestore (see "Missing / unverified").

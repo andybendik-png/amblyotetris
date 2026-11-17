@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { BOUNDS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
+import { BOUNDS, SPEED_UP_EVERY_OPTIONS_MS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { backgroundColor, boardColor, pieceColor, pieceTint, stackColor } from "@/game/render";
 import { DEFAULT_PALETTE, rgbToHex, type Palette } from "@/game/palette";
 import { TRIAL_DAYS, type TrialStatus } from "@/lib/trial";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const minutes = (ms: number) => `${ms / 60000} min`;
 const eyeName = (e: Eye) => (e === "left" ? "left" : "right");
 
 function Seg<T extends string>({ label, value, options, onChange, id }: {
@@ -90,7 +91,7 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onCo
   return (
     <section className="panel" aria-labelledby="setup-title" data-testid="setup">
       <div className="panel-head">
-        <h2 id="setup-title">Next round</h2>
+        <h2 id="setup-title">New game</h2>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onColors} data-testid="open-colors">
           <SwatchIcon />
           Colours
@@ -98,7 +99,7 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onCo
       </div>
       <p className="muted">
         {adaptive
-          ? "Adaptive training is on: speed, piece mix and eye balance are set from your last round."
+          ? "Adaptive training is on: speed, piece mix and eye balance are set from your last game."
           : "Free play: choose your own speed, piece mix and eye balance."}
       </p>
 
@@ -184,9 +185,24 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onCo
         </>
       )}
 
+      <Seg
+        id="speedup-every-label"
+        label="Speed up every"
+        value={String(profile.speedUpEveryMs)}
+        options={SPEED_UP_EVERY_OPTIONS_MS.map((ms) => [String(ms), minutes(ms)] as [string, string])}
+        onChange={(v) => set({ speedUpEveryMs: Number(v) })}
+      />
+      <Seg
+        id="speedup-step-label"
+        label="Speed increase"
+        value={String(profile.speedUpStep)}
+        options={[1, 2, 3].map((n) => [String(n), n === 1 ? "+1 level" : `+${n} levels`] as [string, string])}
+        onChange={(v) => set({ speedUpStep: Number(v) })}
+      />
+
       <div className="start-row">
         <button type="button" className="btn btn-primary btn-block" onClick={onStart} data-testid="start">
-          Start round
+          Start game
         </button>
       </div>
     </section>
@@ -205,7 +221,7 @@ interface ColorProps {
 
 /**
  * Colour pickers for every game colour in a modal dialog, saved on this device and, when
- * signed in, to the account. Used before a round and (with the game paused) during one.
+ * signed in, to the account. Used before a game and (with the game paused) during one.
  */
 export function ColorDialog({ palette, profile, signedIn, onChange, onClose }: ColorProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -286,7 +302,7 @@ const LABELS: Record<Change["key"], string> = { speed: "Speed", complexity: "Pie
 const showValue = (c: Change["key"], v: number) =>
   c === "complexity" ? COMPLEXITY_LABELS[v] : c === "fellowContrast" ? pct(v) : `Level ${v}`;
 
-const VERDICT_TITLE = { good: "Strong round", steady: "Steady round", tough: "Tough round" } as const;
+const VERDICT_TITLE = { good: "Strong game", steady: "Steady game", tough: "Tough game" } as const;
 
 interface ResultProps {
   adaptation: Adaptation;
@@ -308,7 +324,7 @@ export function ResultPanel({ adaptation, adaptive, signedIn, saveNote, onAgain,
         {VERDICT_TITLE[evaluation.verdict]}
       </h2>
       <p className="muted">
-        {last?.toppedOut ? "The stack reached the top." : "You played the full round."} Line rate {evaluation.linesPerMinute} per
+        The stack reached the top. Line rate {evaluation.linesPerMinute} per
         minute (target {evaluation.targetLinesPerMinute}).
       </p>
       <div className="stats">
@@ -328,9 +344,9 @@ export function ResultPanel({ adaptation, adaptive, signedIn, saveNote, onAgain,
 
       {adaptive ? (
         <>
-          <h3 style={{ marginTop: 20 }}>Next round</h3>
+          <h3 style={{ marginTop: 20 }}>Next game</h3>
           {moved.length === 0 && changes.every((c) => !c.atBound) ? (
-            <p className="muted" data-testid="changes-none">Settings hold for the next round.</p>
+            <p className="muted" data-testid="changes-none">Settings hold for the next game.</p>
           ) : (
             <ul className="change-list" data-testid="changes">
               {changes
@@ -352,7 +368,7 @@ export function ResultPanel({ adaptation, adaptive, signedIn, saveNote, onAgain,
         </>
       ) : !signedIn ? (
         <p className="notice">
-          Want the next round to adjust itself?{" "}
+          Want the next game to adjust itself?{" "}
           <button type="button" className="btn btn-quiet" style={{ padding: 0, minHeight: 0, color: "var(--accent)" }} onClick={onSignIn}>
             Sign in for {TRIAL_DAYS} days of adaptive training, free
           </button>
@@ -366,7 +382,7 @@ export function ResultPanel({ adaptation, adaptive, signedIn, saveNote, onAgain,
 
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={onAgain} data-testid="again">
-          Play next round
+          New game
         </button>
         <button type="button" className="btn btn-secondary" onClick={onSettings}>
           Change settings
@@ -395,7 +411,7 @@ export function Paywall({ profile, trial, onFreePlay }: PaywallProps) {
       </p>
       <div className="stats">
         <div className="stat">
-          <span className="stat-label">Rounds</span>
+          <span className="stat-label">Games</span>
           <span className="stat-value" data-testid="paywall-games">{profile.gamesPlayed}</span>
         </div>
         <div className="stat">
@@ -410,7 +426,7 @@ export function Paywall({ profile, trial, onFreePlay }: PaywallProps) {
       <div className="card" style={{ marginTop: 16 }}>
         <h3>Adaptive training plan</h3>
         <ul style={{ margin: "8px 0 0", paddingLeft: 20, color: "var(--ink-2)" }}>
-          <li>Every round tunes speed, piece mix and eye balance</li>
+          <li>Every game tunes speed, piece mix and eye balance</li>
           <li>Progress saved to your account, on any device</li>
         </ul>
         <p className="notice">Plans are not on sale yet. Nothing has been charged.</p>

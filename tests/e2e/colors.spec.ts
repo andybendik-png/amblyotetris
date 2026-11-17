@@ -55,7 +55,7 @@ test.describe("colours", () => {
 
     // The game draws with them.
     await page.getByTestId("colors-done").click();
-    await page.getByLabel("Speed").fill("1");
+    await page.getByLabel("Speed", { exact: true }).fill("1");
     await page.getByTestId("start").click();
     await expect(page.getByTestId("game")).toHaveCSS("background-color", "rgb(48, 48, 48)");
     await expect

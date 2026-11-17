@@ -15,6 +15,8 @@ export const PROFILE_FIELDS = [
   "speed",
   "complexity",
   "fellowContrast",
+  "speedUpEveryMs",
+  "speedUpStep",
   "weakEye",
   "redEye",
   "calibrated",

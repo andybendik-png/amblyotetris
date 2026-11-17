@@ -37,7 +37,8 @@ service cloud.firestore {
       function validProfile(d) {
         return d.keys().hasOnly(['v', 'speed', 'complexity', 'fellowContrast', 'mode',
                                  'weakEye', 'redEye', 'calibrated', 'bestScore', 'gamesPlayed',
-                                 'history', 'trialStartedAt', 'updatedAt', 'entitled', 'colors'])
+                                 'history', 'trialStartedAt', 'updatedAt', 'entitled', 'colors',
+                                 'speedUpEveryMs', 'speedUpStep'])
           && d.keys().hasAll(['v', 'speed', 'complexity', 'fellowContrast', 'mode', 'weakEye',
                               'redEye', 'calibrated', 'bestScore', 'gamesPlayed', 'history',
                               'trialStartedAt', 'updatedAt'])
@@ -53,6 +54,8 @@ service cloud.firestore {
           && d.gamesPlayed is int && d.gamesPlayed >= 0
           && d.history is list && d.history.size() <= 30
           && (!('colors' in d) || validColors(d.colors))
+          && (!('speedUpEveryMs' in d) || d.speedUpEveryMs in [30000, 60000, 120000, 180000, 300000])
+          && (!('speedUpStep' in d) || (d.speedUpStep is int && d.speedUpStep >= 1 && d.speedUpStep <= 3))
           && d.updatedAt == request.time;
       }
       function inTrial() {

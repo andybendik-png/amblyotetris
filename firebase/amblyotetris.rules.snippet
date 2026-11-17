@@ -6,10 +6,24 @@
       function isPlayer() {
         return request.auth != null && request.auth.uid == uid;
       }
+      function shortColour(c) {
+        return c is string && c.size() <= 16;
+      }
+      function validColors(c) {
+        return c is map
+          && c.keys().hasOnly(['red', 'cyan', 'background', 'board', 'piece', 'stack'])
+          && (!('red' in c) || shortColour(c.red))
+          && (!('cyan' in c) || shortColour(c.cyan))
+          && (!('background' in c) || shortColour(c.background))
+          && (!('board' in c) || shortColour(c.board))
+          && (!('piece' in c) || c.piece == null || shortColour(c.piece))
+          && (!('stack' in c) || c.stack == null || shortColour(c.stack));
+      }
       function validProfile(d) {
         return d.keys().hasOnly(['v', 'speed', 'complexity', 'fellowContrast', 'mode',
                                  'weakEye', 'redEye', 'calibrated', 'bestScore', 'gamesPlayed',
-                                 'history', 'trialStartedAt', 'updatedAt', 'entitled'])
+                                 'history', 'trialStartedAt', 'updatedAt', 'entitled', 'colors',
+                                 'speedUpEveryMs', 'speedUpStep'])
           && d.keys().hasAll(['v', 'speed', 'complexity', 'fellowContrast', 'mode', 'weakEye',
                               'redEye', 'calibrated', 'bestScore', 'gamesPlayed', 'history',
                               'trialStartedAt', 'updatedAt'])
@@ -24,6 +38,9 @@
           && d.bestScore is int && d.bestScore >= 0
           && d.gamesPlayed is int && d.gamesPlayed >= 0
           && d.history is list && d.history.size() <= 30
+          && (!('colors' in d) || validColors(d.colors))
+          && (!('speedUpEveryMs' in d) || d.speedUpEveryMs in [30000, 60000, 120000, 180000, 300000])
+          && (!('speedUpStep' in d) || (d.speedUpStep is int && d.speedUpStep >= 1 && d.speedUpStep <= 3))
           && d.updatedAt == request.time;
       }
       function inTrial() {

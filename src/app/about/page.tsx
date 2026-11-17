@@ -3,7 +3,6 @@ import { pageOg } from "@/lib/site";
 import Link from "next/link";
 import { BOUNDS } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
-import { DEFAULT_ROUND_MS } from "@/game/engine";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
@@ -14,7 +13,6 @@ export const metadata: Metadata = {
   openGraph: pageOg("/about/", "About the game | Amblyotetris", "How Amblyotetris works: dichoptic Tetris for amblyopia (lazy eye) with red/cyan glasses. Glasses and colours, controls, scoring and adaptive training."),
 };
 
-const roundMinutes = DEFAULT_ROUND_MS / 60000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 const TOC = [
@@ -71,7 +69,7 @@ export default function About() {
               <h2>How to play</h2>
               <p>
                 Move and rotate the falling piece to fill complete rows. Full rows clear. The next piece is shown in the top
-                right corner. A round lasts up to {roundMinutes} minutes, or until the stack reaches the top.
+                right corner. The game runs until the stack reaches the top, and pieces fall faster as time goes on.
               </p>
             </section>
             <section id="controls">

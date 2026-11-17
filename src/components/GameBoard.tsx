@@ -17,7 +17,8 @@ interface Props {
 
 interface Hud {
   score: number;
-  leftMs: number;
+  elapsedMs: number;
+  level: number;
   paused: boolean;
 }
 
@@ -27,7 +28,7 @@ const ARR_MS = 33;
 const SOFT_MS = 33;
 
 const fmt = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
+  const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
@@ -72,7 +73,7 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
   const endedRef = useRef(false);
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
-  const [hud, setHud] = useState<Hud>({ score: 0, leftMs: 0, paused: false });
+  const [hud, setHud] = useState<Hud>({ score: 0, elapsedMs: 0, level: profile.speed, paused: false });
   const [held, setHeld] = useState<Hold | null>(null);
 
   const view: ViewOptions = { weakEye: profile.weakEye, redEye: profile.redEye, fellowContrast: profile.fellowContrast, palette };
@@ -83,7 +84,12 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
   }, [palette]);
 
   if (!gameRef.current) {
-    gameRef.current = new Game({ startLevel: profile.speed, complexity: profile.complexity });
+    gameRef.current = new Game({
+      startLevel: profile.speed,
+      complexity: profile.complexity,
+      speedUpEveryMs: profile.speedUpEveryMs,
+      speedUpStep: profile.speedUpStep,
+    });
   }
 
   // Held inputs from keyboard (by key code) and touch buttons, plus the repeat clocks.
@@ -183,10 +189,10 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
       if (t - hudAt > 200 || g.version !== hudVersion) {
         hudAt = t;
         hudVersion = g.version;
-        setHud({ score: g.score, leftMs: g.config.roundMs - g.elapsedMs, paused: g.status === "paused" });
+        setHud({ score: g.score, elapsedMs: g.elapsedMs, level: g.level, paused: g.status === "paused" });
       }
       if (g.status === "over") {
-        setHud({ score: g.score, leftMs: g.config.roundMs - g.elapsedMs, paused: false });
+        setHud({ score: g.score, elapsedMs: g.elapsedMs, level: g.level, paused: false });
         if (!endedRef.current) {
           endedRef.current = true;
           onEndRef.current({
@@ -196,7 +202,6 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
             score: g.score,
             lines: g.lines,
             elapsedMs: g.elapsedMs,
-            roundMs: g.config.roundMs,
             toppedOut: g.endReason === "topout",
           });
         }
@@ -302,8 +307,11 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
           <button type="button" className="stage-btn" onClick={onQuit}>
             Quit
           </button>
-          <span className="stage-ticker" aria-label="Time left" data-testid="time">
-            {fmt(hud.leftMs)}
+          <span className="stage-ticker" aria-label="Time played" data-testid="time">
+            {fmt(hud.elapsedMs)}
+          </span>
+          <span className="stage-ticker" aria-label="Level" data-testid="level">
+            Level {hud.level}
           </span>
         </div>
         <p className="stage-keys">← → or A D move · ↑ W X rotate · Z rotate back · ↓ S soft drop · Space hard drop · P pause</p>
