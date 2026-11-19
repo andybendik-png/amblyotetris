@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { pageOg } from "@/lib/site";
 import Link from "next/link";
 import { BOUNDS } from "@/game/adaptation";
-import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 
@@ -100,15 +99,12 @@ export default function About() {
             <section id="adaptive">
               <h2>Adaptive training</h2>
               <p>
-                Free play lets you set speed, piece mix and eye balance yourself. Sign in for {TRIAL_DAYS} days of adaptive
-                training, free and with no card: after each round the game adjusts those three settings, one step at a time.
+                Free play lets you set speed and eye balance yourself. Sign in for {TRIAL_DAYS} days of adaptive
+                training, free and with no card: after each round the game adjusts those two settings, one step at a time.
               </p>
               <ul>
                 <li>
                   Speed: level {BOUNDS.speed.min} to {BOUNDS.speed.max}
-                </li>
-                <li>
-                  Piece mix: {COMPLEXITY_LABELS[BOUNDS.complexity.min]} to {COMPLEXITY_LABELS[BOUNDS.complexity.max]}
                 </li>
                 <li>
                   Eye balance: {pct(BOUNDS.fellowContrast.min)} to {pct(BOUNDS.fellowContrast.max)}

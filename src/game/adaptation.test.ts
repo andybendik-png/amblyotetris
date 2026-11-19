@@ -7,7 +7,6 @@ const LASTED = 180_000;
 function result(p: Profile, over: Partial<GameResult> = {}): GameResult {
   return {
     speed: p.speed,
-    complexity: p.complexity,
     fellowContrast: p.fellowContrast,
     score: 1000,
     lines: 0,
@@ -63,20 +62,20 @@ describe("evaluate", () => {
 });
 
 describe("adapt", () => {
-  it("a good game makes speed, piece mix and eye balance harder", () => {
+  it("a good game makes speed and eye balance harder, and leaves the legacy piece mix alone", () => {
     const p = profile();
     const { next, changes } = adapt(p, goodGame(p));
     expect(next.speed).toBe(p.speed + 1);
-    expect(next.complexity).toBe(p.complexity + 1);
+    expect(next.complexity).toBe(p.complexity);
     expect(next.fellowContrast).toBeCloseTo(p.fellowContrast + 0.05);
     expect(changes.every((c) => c.to > c.from)).toBe(true);
   });
 
-  it("a bad game makes all three easier", () => {
+  it("a bad game makes both easier", () => {
     const p = profile();
     const { next } = adapt(p, badGame(p));
     expect(next.speed).toBe(p.speed - 1);
-    expect(next.complexity).toBe(p.complexity - 1);
+    expect(next.complexity).toBe(p.complexity);
     expect(next.fellowContrast).toBeCloseTo(p.fellowContrast - 0.05);
   });
 
@@ -93,7 +92,6 @@ describe("adapt", () => {
     let p = profile();
     for (let i = 0; i < 50; i++) p = adapt(p, goodGame(p)).next;
     expect(p.speed).toBe(BOUNDS.speed.max);
-    expect(p.complexity).toBe(BOUNDS.complexity.max);
     expect(p.fellowContrast).toBe(BOUNDS.fellowContrast.max);
     const last = adapt(p, goodGame(p));
     expect(last.changes.every((c) => c.atBound)).toBe(true);
@@ -103,7 +101,6 @@ describe("adapt", () => {
     let p = profile();
     for (let i = 0; i < 50; i++) p = adapt(p, badGame(p)).next;
     expect(p.speed).toBe(BOUNDS.speed.min);
-    expect(p.complexity).toBe(BOUNDS.complexity.min);
     expect(p.fellowContrast).toBe(BOUNDS.fellowContrast.min);
   });
 
@@ -129,7 +126,7 @@ describe("applyResult", () => {
     const p = profile();
     const a = applyResult(p, goodGame(p), true);
     expect(a.next.speed).toBe(p.speed + 1);
-    expect(a.changes.length).toBe(3);
+    expect(a.changes.map((c) => c.key)).toEqual(["speed", "fellowContrast"]);
   });
 
   it("non-adaptive play keeps the chosen settings but records the game", () => {
@@ -146,7 +143,7 @@ describe("applyResult", () => {
 });
 
 describe("adaptive sessions over time", () => {
-  it("alternating results never leave the tested bounds for speed, contrast and pieces", () => {
+  it("alternating results never leave the tested bounds for speed and contrast", () => {
     let p = profile();
     let seed = 7;
     for (let i = 0; i < 500; i++) {
@@ -156,8 +153,6 @@ describe("adaptive sessions over time", () => {
       expect(p.speed).toBeGreaterThanOrEqual(BOUNDS.speed.min);
       expect(p.speed).toBeLessThanOrEqual(BOUNDS.speed.max);
       expect(Number.isInteger(p.speed)).toBe(true);
-      expect(p.complexity).toBeGreaterThanOrEqual(BOUNDS.complexity.min);
-      expect(p.complexity).toBeLessThanOrEqual(BOUNDS.complexity.max);
       expect(p.fellowContrast).toBeGreaterThanOrEqual(BOUNDS.fellowContrast.min);
       expect(p.fellowContrast).toBeLessThanOrEqual(BOUNDS.fellowContrast.max);
     }
@@ -168,7 +163,7 @@ describe("adaptive sessions over time", () => {
     for (const g of [goodGame(p), badGame(p)]) {
       const n = adapt(p, g).next;
       expect(Math.abs(n.speed - p.speed)).toBe(BOUNDS.speed.step);
-      expect(Math.abs(n.complexity - p.complexity)).toBe(BOUNDS.complexity.step);
+      expect(n.complexity).toBe(p.complexity);
       expect(Math.abs(n.fellowContrast - p.fellowContrast)).toBeCloseTo(BOUNDS.fellowContrast.step, 5);
     }
   });

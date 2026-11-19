@@ -14,7 +14,7 @@ describe("cloud document mapping", () => {
 
   it("round-trips a profile with history through a Firestore-like timestamp", () => {
     const p = adapt({ ...DEFAULT_PROFILE, history: [] }, {
-      speed: 3, complexity: 2, fellowContrast: 0.5,
+      speed: 3, fellowContrast: 0.5,
       score: 1234, lines: 9, elapsedMs: 180000, toppedOut: true,
     }).next;
     const started = Date.UTC(2026, 10, 2);

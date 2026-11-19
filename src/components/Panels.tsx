@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { BOUNDS, SPEED_UP_EVERY_OPTIONS_MS, type Adaptation, type Change, type Eye, type Profile } from "@/game/adaptation";
-import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { backgroundColor, boardColor, pieceColor, pieceTint, stackColor } from "@/game/render";
 import { DEFAULT_PALETTE, rgbToHex, type Palette } from "@/game/palette";
 import { TRIAL_DAYS, type TrialStatus } from "@/lib/trial";
@@ -142,10 +141,6 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onCo
             <span className="stat-value">{profile.speed}</span>
           </div>
           <div className="stat">
-            <span className="stat-label">Pieces</span>
-            <span className="stat-value">{COMPLEXITY_LABELS[profile.complexity]}</span>
-          </div>
-          <div className="stat">
             <span className="stat-label">Eye balance</span>
             <span className="stat-value">{pct(profile.fellowContrast)}</span>
           </div>
@@ -161,16 +156,6 @@ export function SetupPanel({ profile, palette, adaptive, onChange, onStart, onCo
             step={BOUNDS.speed.step}
             display={`Level ${profile.speed}`}
             onChange={(speed) => set({ speed })}
-          />
-          <Slider
-            id="pieces"
-            label="Piece mix"
-            value={profile.complexity}
-            min={BOUNDS.complexity.min}
-            max={BOUNDS.complexity.max}
-            step={BOUNDS.complexity.step}
-            display={COMPLEXITY_LABELS[profile.complexity]}
-            onChange={(complexity) => set({ complexity })}
           />
           <Slider
             id="balance"
@@ -298,9 +283,9 @@ export function ColorDialog({ palette, profile, signedIn, onChange, onClose }: C
   );
 }
 
-const LABELS: Record<Change["key"], string> = { speed: "Speed", complexity: "Piece mix", fellowContrast: "Eye balance" };
+const LABELS: Record<Change["key"], string> = { speed: "Speed", fellowContrast: "Eye balance" };
 const showValue = (c: Change["key"], v: number) =>
-  c === "complexity" ? COMPLEXITY_LABELS[v] : c === "fellowContrast" ? pct(v) : `Level ${v}`;
+  c === "fellowContrast" ? pct(v) : `Level ${v}`;
 
 const VERDICT_TITLE = { good: "Strong game", steady: "Steady game", tough: "Tough game" } as const;
 

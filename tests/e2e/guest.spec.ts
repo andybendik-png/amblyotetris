@@ -11,7 +11,7 @@ test.describe("landing", () => {
     const box = await heroCta.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height); // above the fold
     await expect(page.getByRole("link", { name: "Start 7-day free trial" })).toHaveAttribute("href", "/play/?signin=1");
-    for (const t of ["Level 1 to 12", "10% to 100%, in 5% steps", "Gentle to Expert"]) await expect(page.getByText(t)).toBeVisible();
+    for (const t of ["Level 1 to 12", "10% to 100%, in 5% steps"]) await expect(page.getByText(t)).toBeVisible();
     await expectNoOverflow(page);
     await expectNoPlaceholders(page);
     await heroCta.click();

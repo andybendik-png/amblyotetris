@@ -22,7 +22,7 @@ describe("storage", () => {
     const store = memoryStore();
     const p: Profile = { ...DEFAULT_PROFILE, history: [] };
     const { next } = adapt(p, {
-      speed: p.speed, complexity: p.complexity, fellowContrast: p.fellowContrast,
+      speed: p.speed, fellowContrast: p.fellowContrast,
       score: 4200, lines: 20, elapsedMs: 180_000, toppedOut: true,
     });
     expect(saveProfile(next, store)).toBe(true);

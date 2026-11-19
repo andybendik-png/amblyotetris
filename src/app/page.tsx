@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { BOUNDS } from "@/game/adaptation";
-import { COMPLEXITY_LABELS } from "@/game/pieces";
 import { FIELD_COLOR, pieceColor, stackColor } from "@/game/render";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -163,9 +162,9 @@ export default function Landing() {
           </section>
 
           <section className="section" aria-labelledby="adapt-title">
-            <h2 id="adapt-title">Three settings adapt to how you play</h2>
+            <h2 id="adapt-title">Two settings adapt to how you play</h2>
             <p className="section-lede">Every change is one step at a time, inside fixed limits, and shown to you after each round.</p>
-            <div className="grid-3">
+            <div className="grid-2">
               <div className="card">
                 <h3>Speed</h3>
                 <p>How fast pieces fall at the start of the round.</p>
@@ -178,13 +177,6 @@ export default function Landing() {
                 <p>Contrast of the stack shown to your stronger eye. The weaker eye always gets full contrast.</p>
                 <p className="range">
                   {pct(BOUNDS.fellowContrast.min)} to {pct(BOUNDS.fellowContrast.max)}, in {pct(BOUNDS.fellowContrast.step)} steps
-                </p>
-              </div>
-              <div className="card">
-                <h3>Piece mix</h3>
-                <p>All seven pieces at every tier, from a mix favouring the forgiving ones up to one heavy in the awkward S and Z shapes.</p>
-                <p className="range">
-                  {COMPLEXITY_LABELS[BOUNDS.complexity.min]} to {COMPLEXITY_LABELS[BOUNDS.complexity.max]}
                 </p>
               </div>
             </div>
@@ -206,7 +198,7 @@ export default function Landing() {
                 <p className="price">Always free, no account</p>
                 <ul>
                   <li>Full game with red/cyan glasses</li>
-                  <li>Set speed, eye balance and piece mix yourself</li>
+                  <li>Set speed and eye balance yourself</li>
                   <li>Best score kept on this device</li>
                 </ul>
                 <Link className="btn btn-secondary btn-block" href="/play/">

@@ -14,7 +14,7 @@ describe("piece shapes", () => {
   });
 
   it("four clockwise rotations return to the spawn shape", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 1 });
+    const g = new Game({ startLevel: 1, seed: 1 });
     const before = cellsOf(g.active!);
     for (let i = 0; i < 4; i++) g.rotate(1);
     // Kicks are not needed in open space, so position is unchanged.
@@ -24,7 +24,7 @@ describe("piece shapes", () => {
 
 describe("Game", () => {
   it("spawns a piece in the visible field with a preview queue", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 42 });
+    const g = new Game({ startLevel: 1, seed: 42 });
     expect(g.active).not.toBeNull();
     expect(g.queue).toHaveLength(3);
     expect(g.status).toBe("playing");
@@ -32,8 +32,8 @@ describe("Game", () => {
   });
 
   it("is deterministic for a given seed", () => {
-    const a = new Game({ startLevel: 1, complexity: 3, seed: 7 });
-    const b = new Game({ startLevel: 1, complexity: 3, seed: 7 });
+    const a = new Game({ startLevel: 1, seed: 7 });
+    const b = new Game({ startLevel: 1, seed: 7 });
     for (let i = 0; i < 20; i++) {
       expect(a.active!.type).toBe(b.active!.type);
       a.hardDrop();
@@ -43,7 +43,7 @@ describe("Game", () => {
   });
 
   it("moves left and right until the wall stops it", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 3 });
+    const g = new Game({ startLevel: 1, seed: 3 });
     let moves = 0;
     while (g.moveLeft()) moves++;
     expect(moves).toBeGreaterThan(0);
@@ -53,7 +53,7 @@ describe("Game", () => {
   });
 
   it("applies gravity over time and locks after the lock delay", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 5 });
+    const g = new Game({ startLevel: 1, seed: 5 });
     const y0 = g.active!.y;
     g.tick(gravityInterval(1) + 1);
     expect(g.active!.y).toBe(y0 + 1);
@@ -74,7 +74,7 @@ describe("Game", () => {
   });
 
   it("dropping pieces scores nothing, and hard drop locks at the floor", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 9 });
+    const g = new Game({ startLevel: 1, seed: 9 });
     const ghost = g.ghostY()!;
     const rows = g.hardDrop();
     expect(rows).toBe(ghost - (ghost - rows));
@@ -83,7 +83,7 @@ describe("Game", () => {
   });
 
   it("clears a full line, shifts rows down and scores by level", () => {
-    const g = new Game({ startLevel: 2, complexity: 3, seed: 11 });
+    const g = new Game({ startLevel: 2, seed: 11 });
     // Bottom row full except where an I piece (vertical) will land.
     fillRow(g, ROWS - 1, 0);
     g.board[(ROWS - 2) * COLS + 5] = PIECE_ID.T; // marker above
@@ -98,7 +98,7 @@ describe("Game", () => {
   });
 
   it("scores a four-line clear at 800 x level", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 12 });
+    const g = new Game({ startLevel: 1, seed: 12 });
     for (let y = ROWS - 4; y < ROWS; y++) fillRow(g, y, 9);
     g.active = { type: "I", rot: 1, x: 7, y: 2 }; // vertical I in column 9
     const rows = g.hardDrop();
@@ -115,7 +115,7 @@ describe("Game", () => {
   });
 
   it("raises the level on the speed-up timer only, not on lines", () => {
-    const g = new Game({ startLevel: 3, complexity: 3, seed: 1 });
+    const g = new Game({ startLevel: 3, seed: 1 });
     expect(g.config.speedUpEveryMs).toBe(60000);
     expect(g.config.speedUpStep).toBe(1);
     g.lines = 25;
@@ -130,7 +130,7 @@ describe("Game", () => {
   });
 
   it("uses the configured speed-up interval and step, capped at the top level", () => {
-    const g = new Game({ startLevel: 2, complexity: 3, seed: 1, speedUpEveryMs: 30_000, speedUpStep: 3 });
+    const g = new Game({ startLevel: 2, seed: 1, speedUpEveryMs: 30_000, speedUpStep: 3 });
     g.elapsedMs = 30_000;
     expect(g.level).toBe(5);
     g.elapsedMs = 95_000;
@@ -140,7 +140,7 @@ describe("Game", () => {
   });
 
   it("scores line clears at the current, timer-raised level", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 11, speedUpEveryMs: 1000, speedUpStep: 2 });
+    const g = new Game({ startLevel: 1, seed: 11, speedUpEveryMs: 1000, speedUpStep: 2 });
     g.elapsedMs = 2000; // level 1 + 2 × 2 = 5
     fillRow(g, ROWS - 1, 0);
     g.active = { type: "I", rot: 1, x: -2, y: 5 };
@@ -149,7 +149,7 @@ describe("Game", () => {
   });
 
   it("rotates against a wall using kicks", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 2 });
+    const g = new Game({ startLevel: 1, seed: 2 });
     g.active = { type: "T", rot: 1, x: -1, y: 10 }; // T pointing right, flush with the left wall
     expect(collides(g.board, g.active)).toBe(false);
     expect(g.rotate(1)).toBe(true);
@@ -157,7 +157,7 @@ describe("Game", () => {
   });
 
   it("ends with a top-out when a new piece cannot spawn", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 4 });
+    const g = new Game({ startLevel: 1, seed: 4 });
     let guard = 0;
     while (g.status === "playing" && guard++ < 200) g.hardDrop();
     expect(g.status).toBe("over");
@@ -165,7 +165,7 @@ describe("Game", () => {
   });
 
   it("has no time limit: it keeps running until top-out", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 4 });
+    const g = new Game({ startLevel: 1, seed: 4 });
     // Keep the piece airborne by resetting it, so only the clock advances.
     for (let i = 0; i < 600; i++) {
       g.active = spawnPiece("O");
@@ -178,7 +178,7 @@ describe("Game", () => {
   });
 
   it("does not advance while paused", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 4 });
+    const g = new Game({ startLevel: 1, seed: 4 });
     g.pause();
     const y = g.active!.y;
     g.tick(5000);
@@ -191,7 +191,7 @@ describe("Game", () => {
   });
 
   it("lock delay resets on movement, but only a bounded number of times", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 6 });
+    const g = new Game({ startLevel: 1, seed: 6 });
     g.active = { ...g.active!, y: g.ghostY()! };
     let locked = false;
     for (let i = 0; i < 40 && !locked; i++) {
@@ -203,47 +203,46 @@ describe("Game", () => {
   });
 });
 
-describe("piece complexity", () => {
-  function distribution(complexity: number, n = 4000) {
-    const g = new Game({ startLevel: 1, complexity, seed: 123 });
-    const counts: Record<string, number> = { I: 0, O: 0, T: 0, S: 0, Z: 0, J: 0, L: 0 };
+describe("piece randomizer (7-bag)", () => {
+  function deal(n: number, seed = 123): PieceType[] {
+    const g = new Game({ startLevel: 1, seed });
+    const out: PieceType[] = [];
     for (let i = 0; i < n; i++) {
-      counts[g.active!.type]++;
+      out.push(g.active!.type);
       // Draw the next piece without playing: clear the board between drops.
       g.board = emptyBoard();
       g.hardDrop();
       g.board = emptyBoard();
     }
-    return counts;
+    return out;
   }
 
-  it("every tier deals all seven pieces", () => {
-    for (let tier = 1; tier <= 5; tier++) {
-      const c = distribution(tier);
-      for (const t of ["I", "O", "T", "S", "Z", "J", "L"]) expect(c[t], `tier ${tier} ${t}`).toBeGreaterThan(0);
+  it("every group of seven pieces holds one of each", () => {
+    for (const seed of [1, 2, 3, 123]) {
+      const seq = deal(7 * 50, seed);
+      for (let i = 0; i < seq.length; i += 7) expect(new Set(seq.slice(i, i + 7)).size).toBe(7);
     }
   });
 
-  it("tier 1 keeps S and Z rare", () => {
-    const c = distribution(1);
-    expect(c.S + c.Z).toBeLessThan(c.T);
-    expect(c.I + c.O).toBeGreaterThan(c.T + c.J + c.L);
+  it("deals all seven pieces equally often", () => {
+    const counts: Record<string, number> = {};
+    for (const t of deal(7 * 300)) counts[t] = (counts[t] ?? 0) + 1;
+    expect(Object.values(counts)).toEqual(Array(7).fill(300));
   });
 
-  it("higher tiers deal more S and Z", () => {
-    const share = (c: Record<string, number>) => (c.S + c.Z) / Object.values(c).reduce((a, b) => a + b, 0);
-    const s1 = share(distribution(1));
-    const s2 = share(distribution(2));
-    const s3 = share(distribution(3));
-    const s5 = share(distribution(5));
-    expect(s1).toBeLessThan(s2);
-    expect(s2).toBeLessThan(s3);
-    expect(s3).toBeLessThan(s5);
+  it("never goes more than 12 pieces without any given piece", () => {
+    const seq = deal(7 * 300);
+    for (const t of ["I", "O", "T", "S", "Z", "J", "L"] as const) {
+      let gap = 0;
+      for (const s of seq) {
+        gap = s === t ? 0 : gap + 1;
+        expect(gap).toBeLessThanOrEqual(12);
+      }
+    }
   });
 
   it("clamps out-of-range config", () => {
-    const g = new Game({ startLevel: 99, complexity: -3, seed: 1 });
+    const g = new Game({ startLevel: 99, seed: 1 });
     expect(g.config.startLevel).toBe(20);
-    expect(g.config.complexity).toBe(1);
   });
 });

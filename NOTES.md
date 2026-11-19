@@ -16,9 +16,11 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
   +1–3 levels (default 1); saved in the profile (localStorage and Firestore `speedUpEveryMs`, `speedUpStep`).
 - HUD: score, time played, current level.
 - Scoring: line clears only (100/300/500/800 × current level); no points for soft or hard drops. No line counter in the HUD.
+- Pieces are dealt by the standard 7-bag randomizer: each run of seven is one of every piece, shuffled (seeded RNG),
+  so all seven appear equally often. There is no piece-mix setting.
 - Pieces spawn fully visible. Next piece shown top-right in the falling-piece (weaker-eye) colour.
 - Colours: dialog opened from "Colours" on the setup panel or during a game (pauses the game while open).
-- `/play/`: guest play with no sign-up (manual speed / piece mix / eye balance, saved in localStorage).
+- `/play/`: guest play with no sign-up (manual speed / eye balance, saved in localStorage).
 - Sign in (Google popup with redirect fallback, or email link) → 7-day no-card trial of adaptive
   training. Every finished game runs `adapt()` and the profile is saved to Firestore.
 - After 7 days: paywall screen (progress summary, disabled "Subscribe (not available yet)", "Keep playing
@@ -39,15 +41,17 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 - Owner to do: verify the site in Google Search Console and submit `sitemap.xml`.
 
 ## Adaptive rule (`src/game/adaptation.ts`)
-- Runs after each game (games are endless and end on top-out); it sets the next game's starting speed, piece mix and contrast.
+- Runs after each game (games are endless and end on top-out); it sets the next game's starting speed and contrast.
 - performance = 0.6 × min(1, lines-per-minute / target) + 0.4 × survival; target = 4 + 0.6 × (starting speed − 1);
   survival = min(1, time lasted / 3 min).
 - Tough (top-out within the first 2 minutes, or performance < 0.5) → every setting one step easier.
   Good (≥ 0.85, having lasted 2 minutes or more) → one step harder. Otherwise hold.
 - The speed-up timer and step are the player's own settings and are never adapted.
-- Bounds: speed 1–12 (step 1), piece mix 1–5 (Gentle…Expert), stronger-eye contrast 0.10–1.00 (step 0.05).
+- Bounds: speed 1–12 (step 1), stronger-eye contrast 0.10–1.00 (step 0.05).
   Same bounds are enforced in Firestore rules, plus `speedUpEveryMs` ∈ {30000, 60000, 120000, 180000, 300000} and
   `speedUpStep` 1–3 (both optional so older documents still save).
+- `complexity` (former piece mix) is still written, fixed at its saved value (default 2), only because the shared
+  Firestore rules require it (1–5). Dropping it needs a rules change via hub.
 
 ## Firebase
 - Project `andrius-apps`. No keys in the repo or bundle: on Hosting the app reads `/__/firebase/init.json`.
@@ -72,7 +76,7 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
 - `npm run e2e:emu`: 17 Playwright tests pass headless at 390×844 and 1280×800, against the real Auth +
   Firestore emulators: landing (CTA above the fold, no overflow, no placeholder text, no console errors),
   404, guest play (glasses check, piece moves and a row clears via a canvas-reading bot, sliders, pause, hard drop, top-out, local persistence), keyboard,
-  email-link sign-in → trial badge → tough game adapts 3→2 / Relaxed→Gentle / 50%→45% → saved in
+  email-link sign-in → trial badge → tough game adapts 3→2 / 50%→45% → saved in
   Firestore → restored in a fresh session, email-link confirm on another device, trial backdated
   past 7 days → paywall → free play with no cloud write, Google sign-in via the emulator popup.
 - Not verified: anything against production Auth/Firestore (see "Missing / unverified").

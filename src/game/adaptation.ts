@@ -9,6 +9,7 @@ export type Verdict = "good" | "steady" | "tough";
 
 export const BOUNDS = {
   speed: { min: 1, max: 12, step: 1 },
+  /** Legacy piece-mix field, still stored because the shared Firestore rules require it. Not used in play. */
   complexity: { min: 1, max: 5, step: 1 },
   /** Contrast of the stack, which only the stronger eye sees (the falling piece is always full contrast). */
   fellowContrast: { min: 0.1, max: 1, step: 0.05 },
@@ -48,6 +49,7 @@ export interface SessionRecord {
 export interface Profile {
   v: 1;
   speed: number;
+  /** Legacy, fixed: pieces are always dealt from a 7-bag. Kept for the Firestore schema. */
   complexity: number;
   fellowContrast: number;
   /** In-game speed-up timer (ms) and levels per step; chosen by the player, never adapted. */
@@ -79,7 +81,6 @@ export const DEFAULT_PROFILE: Profile = {
 
 export interface GameResult {
   speed: number;
-  complexity: number;
   fellowContrast: number;
   score: number;
   lines: number;
@@ -98,7 +99,7 @@ export interface Evaluation {
 }
 
 export interface Change {
-  key: "speed" | "complexity" | "fellowContrast";
+  key: "speed" | "fellowContrast";
   from: number;
   to: number;
   /** True when the rule wanted to move but a bound stopped it. */
@@ -157,14 +158,13 @@ export function adapt(profile: Profile, result: GameResult, now: Date = new Date
 
   const changes: Change[] = [
     stepValue("speed", profile.speed, dir),
-    stepValue("complexity", profile.complexity, dir),
     stepValue("fellowContrast", profile.fellowContrast, dir),
   ];
 
   const record: SessionRecord = {
     at: now.toISOString(),
     speed: result.speed,
-    complexity: result.complexity,
+    complexity: profile.complexity,
     fellowContrast: result.fellowContrast,
     score: result.score,
     lines: result.lines,
@@ -194,7 +194,7 @@ export function applyResult(profile: Profile, result: GameResult, adaptive: bool
   if (adaptive) return a;
   return {
     evaluation: a.evaluation,
-    next: { ...a.next, speed: profile.speed, complexity: profile.complexity, fellowContrast: profile.fellowContrast },
+    next: { ...a.next, speed: profile.speed, fellowContrast: profile.fellowContrast },
     changes: [],
   };
 }

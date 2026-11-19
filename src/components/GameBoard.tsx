@@ -86,7 +86,6 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
   if (!gameRef.current) {
     gameRef.current = new Game({
       startLevel: profile.speed,
-      complexity: profile.complexity,
       speedUpEveryMs: profile.speedUpEveryMs,
       speedUpStep: profile.speedUpStep,
     });
@@ -197,7 +196,6 @@ export function GameBoard({ profile, palette, signedIn, onPaletteChange, onEnd, 
           endedRef.current = true;
           onEndRef.current({
             speed: g.config.startLevel,
-            complexity: g.config.complexity,
             fellowContrast: viewRef.current.fellowContrast,
             score: g.score,
             lines: g.lines,

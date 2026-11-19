@@ -47,14 +47,13 @@ test("email link sign-in starts the 7-day trial and progress adapts and syncs", 
   await expect(page.getByTestId("verdict")).toHaveText("Tough game");
   const changes = page.getByTestId("changes");
   await expect(changes).toContainText("Level 3 → Level 2");
-  await expect(changes).toContainText("Relaxed → Gentle");
   await expect(changes).toContainText("50% → 45%");
   await expect(page.getByTestId("save-note")).toHaveText("Saved to your account.");
   await expectNoOverflow(page);
 
   const [saved] = await listPlayers();
   expect(saved.fields.speed.integerValue).toBe("2");
-  expect(saved.fields.complexity.integerValue).toBe("1");
+  expect(saved.fields.complexity.integerValue).toBe("2"); // legacy field, kept for the rules, never adapted
   expect(saved.fields.fellowContrast.doubleValue).toBe(0.45);
   expect(saved.fields.gamesPlayed.integerValue).toBe("1");
   expect([saved.fields.speedUpEveryMs.integerValue, saved.fields.speedUpStep.integerValue]).toEqual(["60000", "1"]);

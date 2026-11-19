@@ -1,4 +1,4 @@
-import { BOX_SIZE, COMPLEXITY_WEIGHTS, PIECE_ID, PIECE_TYPES, SHAPES, kicksFor, type PieceType } from "./pieces";
+import { BOX_SIZE, PIECE_ID, PIECE_TYPES, SHAPES, kicksFor, type PieceType } from "./pieces";
 import { createRng } from "./rng";
 
 export const COLS = 10;
@@ -55,8 +55,6 @@ export function spawnPiece(type: PieceType): ActivePiece {
 export interface GameConfig {
   /** Starting gravity level (1 = slowest). */
   startLevel: number;
-  /** Piece-mix tier 1..5. */
-  complexity: number;
   /** Gravity level rises by `speedUpStep` every this many ms of play. The game ends only on top-out. */
   speedUpEveryMs?: number;
   /** Levels added at each speed-up. */
@@ -77,7 +75,6 @@ export interface GameSnapshot {
   pieces: number;
   level: number;
   startLevel: number;
-  complexity: number;
   elapsedMs: number;
 }
 
@@ -98,7 +95,8 @@ export class Game {
   version = 0;
 
   private rng: () => number;
-  private lastType: PieceType | null = null;
+  /** Remaining pieces of the current 7-bag. */
+  private bag: PieceType[] = [];
   private gravityAcc = 0;
   private lockAcc = 0;
   private lockResets = 0;
@@ -107,7 +105,6 @@ export class Game {
   constructor(config: GameConfig) {
     this.config = {
       startLevel: Math.min(MAX_LEVEL, Math.max(1, Math.round(config.startLevel))),
-      complexity: Math.min(5, Math.max(1, Math.round(config.complexity))),
       speedUpEveryMs: Math.max(1000, Math.round(config.speedUpEveryMs ?? DEFAULT_SPEED_UP_EVERY_MS)),
       speedUpStep: Math.max(0, Math.round(config.speedUpStep ?? DEFAULT_SPEED_UP_STEP)),
       seed: config.seed ?? Math.floor(Math.random() * 2 ** 31),
@@ -122,22 +119,20 @@ export class Game {
     return Math.min(MAX_LEVEL, this.config.startLevel + steps * this.config.speedUpStep);
   }
 
-  /** Weighted random piece for the current complexity tier; rerolls once on an immediate repeat. */
+  /**
+   * Standard 7-bag randomizer: each run of seven pieces is one of every piece in shuffled
+   * order, so all seven appear equally often and none is ever missing for long.
+   */
   private nextType(): PieceType {
-    const weights = COMPLEXITY_WEIGHTS[this.config.complexity];
-    const pick = (): PieceType => {
-      const total = PIECE_TYPES.reduce((s, t) => s + weights[t], 0);
-      let r = this.rng() * total;
-      for (const t of PIECE_TYPES) {
-        r -= weights[t];
-        if (r < 0) return t;
+    if (this.bag.length === 0) {
+      const bag = [...PIECE_TYPES];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
       }
-      return PIECE_TYPES[PIECE_TYPES.length - 1];
-    };
-    let t = pick();
-    if (t === this.lastType) t = pick();
-    this.lastType = t;
-    return t;
+      this.bag = bag;
+    }
+    return this.bag.shift()!;
   }
 
   private spawn(): void {
@@ -332,7 +327,6 @@ export class Game {
       pieces: this.pieces,
       level: this.level,
       startLevel: this.config.startLevel,
-      complexity: this.config.complexity,
       elapsedMs: this.elapsedMs,
     };
   }
