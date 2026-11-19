@@ -184,7 +184,7 @@ export default function Landing() {
               </div>
               <div className="card">
                 <h3>Piece mix</h3>
-                <p>From forgiving pieces only, up to a mix heavy in the awkward S and Z shapes.</p>
+                <p>All seven pieces at every tier, from a mix favouring the forgiving ones up to one heavy in the awkward S and Z shapes.</p>
                 <p className="range">
                   {COMPLEXITY_LABELS[BOUNDS.complexity.min]} to {COMPLEXITY_LABELS[BOUNDS.complexity.max]}
                 </p>

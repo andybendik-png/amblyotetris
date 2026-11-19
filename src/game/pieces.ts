@@ -103,11 +103,11 @@ export function kicksFor(type: PieceType, from: number, to: number): Cell[] {
 }
 
 /**
- * Piece mix by complexity tier (1..5). Low tiers favour the forgiving I and O pieces
- * and drop the awkward S/Z; high tiers lean on S, Z and T.
+ * Piece mix by complexity tier (1..5). Every tier deals all seven pieces. Low tiers favour
+ * the forgiving I and O pieces and keep the awkward S/Z rare; high tiers lean on S, Z and T.
  */
 export const COMPLEXITY_WEIGHTS: Record<number, Record<PieceType, number>> = {
-  1: { I: 2, O: 2, T: 1, S: 0, Z: 0, J: 1, L: 1 },
+  1: { I: 2, O: 2, T: 1, S: 0.25, Z: 0.25, J: 1, L: 1 },
   2: { I: 1.5, O: 1.5, T: 1, S: 0.5, Z: 0.5, J: 1, L: 1 },
   3: { I: 1, O: 1, T: 1, S: 1, Z: 1, J: 1, L: 1 },
   4: { I: 0.75, O: 0.75, T: 1, S: 1.5, Z: 1.5, J: 1, L: 1 },

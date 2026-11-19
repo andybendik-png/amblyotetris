@@ -182,17 +182,26 @@ describe("piece complexity", () => {
     return counts;
   }
 
-  it("tier 1 never deals S or Z", () => {
+  it("every tier deals all seven pieces", () => {
+    for (let tier = 1; tier <= 5; tier++) {
+      const c = distribution(tier);
+      for (const t of ["I", "O", "T", "S", "Z", "J", "L"]) expect(c[t], `tier ${tier} ${t}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("tier 1 keeps S and Z rare", () => {
     const c = distribution(1);
-    expect(c.S + c.Z).toBe(0);
+    expect(c.S + c.Z).toBeLessThan(c.T);
     expect(c.I + c.O).toBeGreaterThan(c.T + c.J + c.L);
   });
 
   it("higher tiers deal more S and Z", () => {
     const share = (c: Record<string, number>) => (c.S + c.Z) / Object.values(c).reduce((a, b) => a + b, 0);
+    const s1 = share(distribution(1));
     const s2 = share(distribution(2));
     const s3 = share(distribution(3));
     const s5 = share(distribution(5));
+    expect(s1).toBeLessThan(s2);
     expect(s2).toBeLessThan(s3);
     expect(s3).toBeLessThan(s5);
   });
