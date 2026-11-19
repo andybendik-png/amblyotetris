@@ -108,13 +108,44 @@ describe("Game", () => {
     expect(g.board.slice((ROWS - 4) * COLS).every((c) => c === 0)).toBe(true);
   });
 
-  it("speeds up gravity as lines accumulate, bounded", () => {
+  it("gravity gets faster with level, bounded", () => {
     expect(gravityInterval(1)).toBeGreaterThan(gravityInterval(5));
     expect(gravityInterval(99)).toBe(gravityInterval(20));
     expect(gravityInterval(20)).toBeGreaterThanOrEqual(45);
+  });
+
+  it("raises the level on the speed-up timer only, not on lines", () => {
     const g = new Game({ startLevel: 3, complexity: 3, seed: 1 });
+    expect(g.config.speedUpEveryMs).toBe(60000);
+    expect(g.config.speedUpStep).toBe(1);
     g.lines = 25;
+    expect(g.level).toBe(3);
+    g.elapsedMs = 59_999;
+    expect(g.level).toBe(3);
+    g.elapsedMs = 60_000;
+    expect(g.level).toBe(4);
+    g.elapsedMs = 150_000;
     expect(g.level).toBe(5);
+    expect(g.snapshot().level).toBe(5);
+  });
+
+  it("uses the configured speed-up interval and step, capped at the top level", () => {
+    const g = new Game({ startLevel: 2, complexity: 3, seed: 1, speedUpEveryMs: 30_000, speedUpStep: 3 });
+    g.elapsedMs = 30_000;
+    expect(g.level).toBe(5);
+    g.elapsedMs = 95_000;
+    expect(g.level).toBe(11);
+    g.elapsedMs = 10 * 60_000;
+    expect(g.level).toBe(20);
+  });
+
+  it("scores line clears at the current, timer-raised level", () => {
+    const g = new Game({ startLevel: 1, complexity: 3, seed: 11, speedUpEveryMs: 1000, speedUpStep: 2 });
+    g.elapsedMs = 2000; // level 1 + 2 × 2 = 5
+    fillRow(g, ROWS - 1, 0);
+    g.active = { type: "I", rot: 1, x: -2, y: 5 };
+    g.hardDrop();
+    expect(g.score).toBe(100 * 5);
   });
 
   it("rotates against a wall using kicks", () => {
@@ -133,13 +164,17 @@ describe("Game", () => {
     expect(g.endReason).toBe("topout");
   });
 
-  it("ends when the round clock runs out", () => {
-    const g = new Game({ startLevel: 1, complexity: 3, seed: 4, roundMs: 1000 });
-    g.tick(400);
-    g.tick(700);
-    expect(g.status).toBe("over");
-    expect(g.endReason).toBe("time");
-    expect(g.elapsedMs).toBe(1000);
+  it("has no time limit: it keeps running until top-out", () => {
+    const g = new Game({ startLevel: 1, complexity: 3, seed: 4 });
+    // Keep the piece airborne by resetting it, so only the clock advances.
+    for (let i = 0; i < 600; i++) {
+      g.active = spawnPiece("O");
+      g.tick(1000);
+    }
+    expect(g.elapsedMs).toBe(600_000);
+    expect(g.status).toBe("playing");
+    expect(g.endReason).toBeNull();
+    expect(g.level).toBe(11);
   });
 
   it("does not advance while paused", () => {

@@ -23,7 +23,7 @@ describe("storage", () => {
     const p: Profile = { ...DEFAULT_PROFILE, history: [] };
     const { next } = adapt(p, {
       speed: p.speed, complexity: p.complexity, fellowContrast: p.fellowContrast,
-      score: 4200, lines: 20, elapsedMs: 180_000, roundMs: 180_000, toppedOut: false,
+      score: 4200, lines: 20, elapsedMs: 180_000, toppedOut: true,
     });
     expect(saveProfile(next, store)).toBe(true);
     const loaded = loadProfile(store);
@@ -42,6 +42,18 @@ describe("storage", () => {
     expect(p.fellowContrast).toBe(BOUNDS.fellowContrast.max);
     expect(p.weakEye).toBe("left");
     expect(p.history).toEqual([]);
+  });
+
+  it("keeps the speed-up settings, clamped, with defaults for older saves", () => {
+    const old = sanitizeProfile({ speed: 4 });
+    expect(old.speedUpEveryMs).toBe(60_000);
+    expect(old.speedUpStep).toBe(1);
+    const p = sanitizeProfile({ speedUpEveryMs: 120_000, speedUpStep: 3 });
+    expect([p.speedUpEveryMs, p.speedUpStep]).toEqual([120_000, 3]);
+    const bad = sanitizeProfile({ speedUpEveryMs: 10, speedUpStep: 9 });
+    expect([bad.speedUpEveryMs, bad.speedUpStep]).toEqual([30_000, 3]);
+    expect(sanitizeProfile({ speedUpEveryMs: 1e9, speedUpStep: -2 })).toMatchObject({ speedUpEveryMs: 300_000, speedUpStep: 1 });
+    expect(sanitizeProfile({ speedUpEveryMs: "x", speedUpStep: 1.6 })).toMatchObject({ speedUpEveryMs: 60_000, speedUpStep: 2 });
   });
 
   it("drops the old display-mode field from earlier saves", () => {

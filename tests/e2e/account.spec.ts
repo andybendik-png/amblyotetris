@@ -44,7 +44,7 @@ test("email link sign-in starts the 7-day trial and progress adapts and syncs", 
 
   await page.getByTestId("start").click();
   await topOut(page, isMobile);
-  await expect(page.getByTestId("verdict")).toHaveText("Tough round");
+  await expect(page.getByTestId("verdict")).toHaveText("Tough game");
   const changes = page.getByTestId("changes");
   await expect(changes).toContainText("Level 3 → Level 2");
   await expect(changes).toContainText("Relaxed → Gentle");
@@ -57,6 +57,7 @@ test("email link sign-in starts the 7-day trial and progress adapts and syncs", 
   expect(saved.fields.complexity.integerValue).toBe("1");
   expect(saved.fields.fellowContrast.doubleValue).toBe(0.45);
   expect(saved.fields.gamesPlayed.integerValue).toBe("1");
+  expect([saved.fields.speedUpEveryMs.integerValue, saved.fields.speedUpStep.integerValue]).toEqual(["60000", "1"]);
   expect(saved.fields.trialStartedAt.timestampValue).toBe(doc.fields.trialStartedAt.timestampValue);
 
   // A fresh session (cleared local storage, same account) gets the adapted settings from the cloud.

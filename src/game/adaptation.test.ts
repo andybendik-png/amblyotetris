@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BOUNDS, DEFAULT_PROFILE, HISTORY_LIMIT, adapt, applyResult, evaluate, targetLinesPerMinute, type GameResult, type Profile } from "./adaptation";
 
-const ROUND = 180_000;
+/** Three minutes: lasting this long earns full survival credit. */
+const LASTED = 180_000;
 
 function result(p: Profile, over: Partial<GameResult> = {}): GameResult {
   return {
@@ -10,14 +11,13 @@ function result(p: Profile, over: Partial<GameResult> = {}): GameResult {
     fellowContrast: p.fellowContrast,
     score: 1000,
     lines: 0,
-    elapsedMs: ROUND,
-    roundMs: ROUND,
-    toppedOut: false,
+    elapsedMs: LASTED,
+    toppedOut: true,
     ...over,
   };
 }
 
-/** A full round at the target line rate. */
+/** Lasted three minutes at the target line rate, then topped out. */
 const goodGame = (p: Profile, over: Partial<GameResult> = {}) =>
   result(p, { lines: Math.ceil(targetLinesPerMinute(p.speed) * 3), ...over });
 /** Topped out after 20 seconds with one line. */
@@ -27,7 +27,7 @@ const badGame = (p: Profile, over: Partial<GameResult> = {}) =>
 const profile = (over: Partial<Profile> = {}): Profile => ({ ...DEFAULT_PROFILE, history: [], ...over });
 
 describe("evaluate", () => {
-  it("rates a full round at target pace as good", () => {
+  it("rates three minutes at target pace as good, even though the game ends in a top-out", () => {
     const e = evaluate(goodGame(profile()));
     expect(e.verdict).toBe("good");
     expect(e.performance).toBe(1);
@@ -37,15 +37,23 @@ describe("evaluate", () => {
     expect(evaluate(badGame(profile())).verdict).toBe("tough");
   });
 
-  it("never rates a topped-out game as good, even at a high line rate", () => {
+  it("topping out within the first 2 minutes is tough, even at a high line rate", () => {
     const p = profile();
-    const e = evaluate(result(p, { lines: 30, elapsedMs: 0.9 * ROUND, toppedOut: true }));
-    expect(e.verdict).toBe("steady");
+    const e = evaluate(result(p, { lines: 30, elapsedMs: 115_000 }));
+    expect(e.performance).toBeGreaterThanOrEqual(0.85);
+    expect(e.verdict).toBe("tough");
   });
 
-  it("rates a survived round at a slow pace as steady", () => {
+  it("lasting past 2 minutes at a fast line rate is good; lasting longer raises survival", () => {
     const p = profile();
-    const e = evaluate(result(p, { lines: Math.round(targetLinesPerMinute(p.speed) * 3 * 0.4) }));
+    expect(evaluate(result(p, { lines: 30, elapsedMs: 125_000 })).verdict).toBe("good");
+    expect(evaluate(result(p, { elapsedMs: 60_000 })).survival).toBe(0.33);
+    expect(evaluate(result(p, { elapsedMs: 600_000 })).survival).toBe(1);
+  });
+
+  it("rates a long game at a slow pace as steady", () => {
+    const p = profile();
+    const e = evaluate(result(p, { lines: Math.round(targetLinesPerMinute(p.speed) * 3 * 0.4), elapsedMs: 240_000 }));
     expect(e.verdict).toBe("steady");
   });
 

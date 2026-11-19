@@ -9,7 +9,8 @@ export const LOCK_DELAY_MS = 500;
 export const MAX_LOCK_RESETS = 15;
 export const MAX_LEVEL = 20;
 export const PREVIEW_COUNT = 3;
-export const DEFAULT_ROUND_MS = 3 * 60 * 1000;
+export const DEFAULT_SPEED_UP_EVERY_MS = 60 * 1000;
+export const DEFAULT_SPEED_UP_STEP = 1;
 
 const LINE_POINTS = [0, 100, 300, 500, 800];
 
@@ -56,13 +57,15 @@ export interface GameConfig {
   startLevel: number;
   /** Piece-mix tier 1..5. */
   complexity: number;
-  /** Round length in ms; the game ends when it runs out (or on top-out). */
-  roundMs?: number;
+  /** Gravity level rises by `speedUpStep` every this many ms of play. The game ends only on top-out. */
+  speedUpEveryMs?: number;
+  /** Levels added at each speed-up. */
+  speedUpStep?: number;
   seed?: number;
 }
 
 export type GameStatus = "playing" | "paused" | "over";
-export type EndReason = "topout" | "time";
+export type EndReason = "topout";
 
 export interface GameSnapshot {
   board: number[];
@@ -76,7 +79,6 @@ export interface GameSnapshot {
   startLevel: number;
   complexity: number;
   elapsedMs: number;
-  roundMs: number;
 }
 
 export class Game {
@@ -106,7 +108,8 @@ export class Game {
     this.config = {
       startLevel: Math.min(MAX_LEVEL, Math.max(1, Math.round(config.startLevel))),
       complexity: Math.min(5, Math.max(1, Math.round(config.complexity))),
-      roundMs: config.roundMs ?? DEFAULT_ROUND_MS,
+      speedUpEveryMs: Math.max(1000, Math.round(config.speedUpEveryMs ?? DEFAULT_SPEED_UP_EVERY_MS)),
+      speedUpStep: Math.max(0, Math.round(config.speedUpStep ?? DEFAULT_SPEED_UP_STEP)),
       seed: config.seed ?? Math.floor(Math.random() * 2 ** 31),
     };
     this.rng = createRng(this.config.seed);
@@ -115,7 +118,8 @@ export class Game {
   }
 
   get level(): number {
-    return Math.min(MAX_LEVEL, this.config.startLevel + Math.floor(this.lines / 10));
+    const steps = Math.floor(this.elapsedMs / this.config.speedUpEveryMs);
+    return Math.min(MAX_LEVEL, this.config.startLevel + steps * this.config.speedUpStep);
   }
 
   /** Weighted random piece for the current complexity tier; rerolls once on an immediate repeat. */
@@ -245,15 +249,10 @@ export class Game {
     }
   }
 
-  /** Advance game time. Gravity, lock delay and the round clock run here. */
+  /** Advance game time. Gravity, lock delay and the speed-up timer run here. */
   tick(dtMs: number): void {
     if (this.status !== "playing" || dtMs <= 0) return;
     this.elapsedMs += dtMs;
-    if (this.elapsedMs >= this.config.roundMs) {
-      this.elapsedMs = this.config.roundMs;
-      this.end("time");
-      return;
-    }
     if (!this.active) return;
     if (this.onGround()) {
       this.lockAcc += dtMs;
@@ -335,7 +334,6 @@ export class Game {
       startLevel: this.config.startLevel,
       complexity: this.config.complexity,
       elapsedMs: this.elapsedMs,
-      roundMs: this.config.roundMs,
     };
   }
 }

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { BOUNDS } from "@/game/adaptation";
 import { COMPLEXITY_LABELS } from "@/game/pieces";
-import { DEFAULT_ROUND_MS } from "@/game/engine";
 import { FIELD_COLOR, pieceColor, stackColor } from "@/game/render";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
@@ -30,7 +29,6 @@ const JSON_LD = {
   ],
 };
 
-const roundMinutes = DEFAULT_ROUND_MS / 60000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** Board illustration, drawn like the game: grey field, solid shapes, piece for the weaker eye, stack for the stronger. */
@@ -108,8 +106,8 @@ export default function Landing() {
               </div>
               <div className="card">
                 <span className="step-num">2</span>
-                <h3>Play a {roundMinutes}-minute round</h3>
-                <p>Classic falling-block play: move, rotate, clear lines. The round ends when time runs out or the stack reaches the top.</p>
+                <h3>Play until the stack tops out</h3>
+                <p>Classic falling-block play: move, rotate, clear lines. Pieces fall faster as time goes on; the game ends when the stack reaches the top.</p>
               </div>
               <div className="card">
                 <span className="step-num">3</span>
@@ -270,7 +268,7 @@ export default function Landing() {
           </section>
 
           <section className="section closing" aria-labelledby="close-title">
-            <h2 id="close-title">Rounds last up to {roundMinutes} minutes. Start one now.</h2>
+            <h2 id="close-title">One continuous game. Start one now.</h2>
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/play/">
                 Play free now
