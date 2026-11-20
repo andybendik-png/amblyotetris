@@ -88,3 +88,47 @@ test("eye tests: calibrate, acuity for one eye, glasses tests and eye balance in
 
   expect(errors.filter((e) => !/firestore|ERR_CONNECTION|Failed to load resource/i.test(e))).toEqual([]);
 });
+
+test("history: per-eye charts, setup filter, normal-variation marks and table", async ({ page }) => {
+  const errors = watchConsole(page);
+  const base = { v: 1, methodVersion: 1, mode: "quick", cssPxPerMm: 6, dpr: 3, glasses: false, glassesCal: null, unit: "logMAR", floor: -0.2, runDiff: null, trialCount: 24, runs: [{ result: 0, trials: [] }], note: null, test: "acuity" };
+  const seed = [
+    { ...base, id: "a1", at: "2026-01-01T09:00:00Z", eye: "right", result: 0.4, deviceType: "phone", distanceMm: 400 },
+    { ...base, id: "a2", at: "2026-01-01T09:05:00Z", eye: "left", result: 0.1, deviceType: "phone", distanceMm: 400 },
+    { ...base, id: "a3", at: "2026-02-01T09:00:00Z", eye: "right", result: 0.35, deviceType: "phone", distanceMm: 400, note: "tired" },
+    { ...base, id: "a4", at: "2026-02-01T09:05:00Z", eye: "left", result: 0.1, deviceType: "phone", distanceMm: 400 },
+    { ...base, id: "a5", at: "2026-03-01T09:00:00Z", eye: "right", result: 0.2, deviceType: "phone", distanceMm: 400 },
+    { ...base, id: "a6", at: "2026-03-01T09:00:00Z", eye: "right", result: 0.0, deviceType: "laptop", distanceMm: 600 },
+    { ...base, id: "w1", at: "2026-03-01T10:00:00Z", eye: "both", test: "worth4", deviceType: "phone", distanceMm: 400, unit: "category", glasses: true, glassesCal: { red: "#ff0000", cyan: "#00ffff", redEye: "left" }, result: "fusion/suppress-left", floor: null, runs: [{ result: "fusion/suppress-left", trials: [] }] },
+  ];
+  await page.addInitScript((s) => {
+    localStorage.setItem("amblyotetris.eyeTests.v1", JSON.stringify(s));
+    localStorage.setItem("amblyotetris.device.v1", JSON.stringify({ v: 1, deviceType: "phone", cssPxPerMm: 6, dpr: 3, distanceMm: 400, method: "diagonal", diagonalInches: 6.1, calibratedAt: "2026-01-01T00:00:00Z" }));
+  }, seed);
+  await page.goto("/tests/history/");
+  const acuity = page.getByTestId("history-acuity");
+  await expect(acuity).toBeVisible();
+  await expect(page.getByTestId("filter-device")).toHaveValue("phone");
+  await expect(page.getByTestId("filter-distance")).toHaveValue("400");
+  // 5 phone results: 3 right + 2 left points; the left eye's unchanged value and the right eye's -0.05 are rings.
+  await expect(acuity.locator("svg[role=img] circle")).toHaveCount(5);
+  await expect(acuity.locator('svg[role=img] circle[fill="var(--surface)"]')).toHaveCount(2);
+  await expect(acuity.locator(".chart-legend")).toContainText("Right eye");
+  await expect(acuity.locator(".chart-legend")).toContainText("Improving");
+  await acuity.getByText("Show as table").click();
+  await expect(acuity.locator("tbody tr")).toHaveCount(5);
+  await expect(acuity.locator("tbody")).toContainText("normal variation");
+  await expect(acuity.locator("tbody")).toContainText("tired");
+  // Keyboard crosshair shows a tooltip.
+  await acuity.locator("svg[role=img]").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(acuity.locator(".chart-tip")).toBeVisible();
+  await expectNoOverflow(page);
+  await expectNoPlaceholders(page);
+
+  await page.getByTestId("filter-device").selectOption("all");
+  await page.getByTestId("filter-distance").selectOption("all");
+  await expect(acuity.locator("svg[role=img] circle")).toHaveCount(6);
+  await expect(page.getByTestId("history-worth4")).toContainText("Distance (small pattern)");
+  expect(errors.filter((e) => !/firestore|ERR_CONNECTION|Failed to load resource/i.test(e))).toEqual([]);
+});
