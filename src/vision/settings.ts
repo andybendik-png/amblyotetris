@@ -67,6 +67,7 @@ export function strengthFromInk(lens: "red" | "cyan", ink: string, board: string
 export interface PendingSettings {
   fellowContrast?: number;
   redEye?: "left" | "right";
+  weakEye?: "left" | "right";
 }
 
 export function loadPending(store: KeyValueStore | null = browserStore()): PendingSettings {
@@ -75,6 +76,7 @@ export function loadPending(store: KeyValueStore | null = browserStore()): Pendi
     const out: PendingSettings = {};
     if (typeof o.fellowContrast === "number" && o.fellowContrast >= 0.1 && o.fellowContrast <= 1) out.fellowContrast = o.fellowContrast;
     if (o.redEye === "left" || o.redEye === "right") out.redEye = o.redEye;
+    if (o.weakEye === "left" || o.weakEye === "right") out.weakEye = o.weakEye;
     return out;
   } catch {
     return {};
@@ -98,7 +100,7 @@ export function clearPending(store: KeyValueStore | null = browserStore()): void
 }
 
 /** Apply pending settings to a profile-like object; returns null when there is nothing to do. */
-export function applyPending<T extends { fellowContrast: number; redEye: "left" | "right" }>(profile: T, p: PendingSettings): T | null {
-  if (p.fellowContrast === undefined && p.redEye === undefined) return null;
+export function applyPending<T extends { fellowContrast: number; redEye: "left" | "right"; weakEye: "left" | "right" }>(profile: T, p: PendingSettings): T | null {
+  if (p.fellowContrast === undefined && p.redEye === undefined && p.weakEye === undefined) return null;
   return { ...profile, ...p };
 }

@@ -8,6 +8,7 @@ const HINT_KEY = "amblyotetris.signedInAs";
 
 const LINKS = [
   { href: "/about/", label: "About the game" },
+  { href: "/tests/", label: "Eye tests" },
   { href: "/#research", label: "Research" },
   { href: "/contact/", label: "Contact" },
 ];
@@ -127,6 +128,7 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <Link href="/play/">Play</Link>
           <Link href="/about/">About the game</Link>
+          <Link href="/tests/">Eye tests</Link>
           <Link href="/#research">Research</Link>
           <Link href="/contact/">Contact</Link>
         </nav>

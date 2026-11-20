@@ -23,6 +23,7 @@ import { GameBoard } from "./GameBoard";
 import { ColorDialog, Paywall, ResultPanel, SetupPanel } from "./Panels";
 import { loadPalette, savePalette, type Palette } from "@/game/palette";
 import { SiteHeader } from "./SiteHeader";
+import { applyPending, clearPending, loadPending } from "@/vision/settings";
 
 type View = "setup" | "game" | "result" | "paywall";
 
@@ -86,8 +87,13 @@ export function PlayApp() {
   useEffect(() => () => window.clearTimeout(colorSync.current), []);
 
   // Local (guest) profile first, so play never waits on the network.
+  // Settings chosen in the eye tests (eye balance, lens and weaker eye) are applied here:
+  // to the local profile at once, and to the signed-in profile once it has loaded.
   useEffect(() => {
-    setProfile(loadProfile());
+    const local = loadProfile();
+    const pending = applyPending(local, loadPending());
+    if (pending) saveProfile(pending);
+    setProfile(pending ?? local);
     const t = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(t);
   }, []);
@@ -99,12 +105,16 @@ export function PlayApp() {
       .then(async (h) => {
         if (cancelled) return;
         if (!h) {
+          clearPending();
           setAvailability("unavailable");
           return;
         }
         setFb(h);
         setAvailability("ready");
-        unsub = onAuthStateChanged(h.auth, (u) => setUser(u));
+        unsub = onAuthStateChanged(h.auth, (u) => {
+          if (!u) clearPending(); // signed out: the local profile already has them
+          setUser(u);
+        });
         if (pendingEmailLink(h.auth)) {
           const email = rememberedEmail();
           if (!email) {
@@ -153,7 +163,15 @@ export function PlayApp() {
         } else {
           savePlayerColors(fb.db, user, localColors).catch(() => {});
         }
-        setProfile(p.profile);
+        const pending = applyPending(p.profile, loadPending());
+        clearPending();
+        if (pending) {
+          savePlayer(fb.db, user, pending).catch(() => {
+            /* after the trial the shared rules refuse profile writes; kept for this visit */
+          });
+          setPlayer({ ...p, profile: pending });
+        }
+        setProfile(pending ?? p.profile);
         setNow(Date.now());
         setAuthError(null);
         const s = trialStatus(p.trialStartedAtMs, Date.now(), p.entitled);

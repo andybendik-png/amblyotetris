@@ -40,7 +40,7 @@ describe("stored records", () => {
     expect(loadPending(s)).toEqual({});
   });
   it("applyPending only changes what is set", () => {
-    const p = { fellowContrast: 0.8, redEye: "left" as const, speed: 3 };
+    const p = { fellowContrast: 0.8, redEye: "left" as const, weakEye: "right" as const, speed: 3 };
     expect(applyPending(p, {})).toBeNull();
     expect(applyPending(p, { fellowContrast: 0.4 })).toEqual({ ...p, fellowContrast: 0.4 });
   });
