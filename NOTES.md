@@ -66,6 +66,29 @@ solid cells on a grey #e8e8e8 field, no grid lines, no non-glasses mode. Source 
   The rules test fails if any line of `../hub/firestore.rules` is missing from the staged file.
   Hub/quire files were not edited. The owner tree `users/andybendik@gmail.com/**` is unchanged.
 
+## Eye tests (`/tests/`, `/tests/history/`)
+Separate from the game; free, no trial gating. Code: `src/vision/` (pure logic + tests), `src/components/tests/`.
+- Calibration (per browser, `amblyotetris.device.v1`): device type, screen diagonal in inches + detected
+  resolution → CSS px/mm; viewing distance (defaults phone/tablet 40, laptop 50, desktop 60 cm). Physical
+  px/mm = CSS px/mm × devicePixelRatio; canvases draw at device pixels. Warning when a logMAR 0 symbol is under 5 px.
+- Glasses check (`amblyotetris.glassesCal.v1`): red/cyan ink strength turned down until the other eye stops seeing
+  it; colours also saved to the game palette, red-lens eye to the game profile.
+- Methods (comments in `src/vision/procedures.ts`): acuity = Landolt C, 8 orientations, Best PEST, 24 trials (FrACT);
+  contrast = 2.8° Landolt C, Best PEST on log Weber contrast, logCS, bit-stealing grey levels (assumes sRGB);
+  stereo = random-dot stereogram, 2-down/1-up over whole-pixel disparity, arcsec, floor = 1 px;
+  four-dot = Worth 4-dot for red/cyan, near 6° and distance 1.25°; balance = dichoptic Landolt C, 1-up/1-down on
+  the stronger eye's contrast (not a standard clinical test). "I can't see it" counts as wrong; no time limit.
+  Quick = 1 run, full = 2 runs averaged (both stored, `runDiff`). `methodVersion` per test in `TEST_INFO` (`src/vision/types.ts`):
+  bump it whenever a procedure changes.
+- Storage: signed-in → `amblyotetrisPlayers/{uid}/eyeTests/{id}` (rules in the snippet; create-only except `note`);
+  guests → `amblyotetris.eyeTests.v1`, uploaded and removed locally on the next sign-in.
+- Eye balance "Use in the game" and the glasses check write `amblyotetris.pendingSettings.v1`; `PlayApp` applies it
+  to the local profile on load and to the cloud profile once it has loaded.
+- History: default filter = this device's type + distance (±2 cm); anaglyph glasses are implied by the test.
+  OLS trend per eye (stereo on a log scale). Acuity changes under 0.1 logMAR are drawn as rings ("normal variation").
+- Known limits: anaglyph crosstalk can leak faint monocular cues in the stereogram; contrast assumes sRGB gamma
+  and maximum brightness; the diagonal must be the screen the browser is on.
+
 ## Verification (2026-11-08)
 - `npm run typecheck`: pass.
 - `npm test`: 63 unit tests pass (engine, adaptation incl. 500-session bounds walk, storage, render colours, trial, cloud mapping,
