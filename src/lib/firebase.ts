@@ -29,11 +29,16 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  addDoc,
+  collection,
+  getDocs,
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../game/adaptation";
 import { PLAYERS, docToPlayer, paletteToDoc, profileToDoc, type CloudPlayer } from "./cloud";
 import type { Palette } from "../game/palette";
+import { EYE_TESTS, docToResult, resultToDoc } from "./eyeTestsCloud";
+import type { EyeTestResult, StoredResult } from "../vision/types";
 
 export const EMULATOR_PROJECT = "demo-amblyotetris";
 export const EMAIL_KEY = "amblyotetris.emailForSignIn";
@@ -176,4 +181,25 @@ export async function savePlayer(db: Firestore, user: User, profile: Profile): P
 /** Save only the colours (merged into the existing document). */
 export async function savePlayerColors(db: Firestore, user: User, colors: Palette): Promise<void> {
   await updateDoc(doc(db, PLAYERS, user.uid), { colors: paletteToDoc(colors), updatedAt: serverTimestamp() });
+}
+
+/** Save one eye-test result; returns the stored copy with its document id. */
+export async function addEyeTest(db: Firestore, user: User, r: EyeTestResult): Promise<StoredResult> {
+  const ref = await addDoc(collection(db, PLAYERS, user.uid, EYE_TESTS), { ...resultToDoc(r), createdAt: serverTimestamp() });
+  return { ...r, id: ref.id };
+}
+
+/** All of the player's eye-test results, oldest first. */
+export async function listEyeTests(db: Firestore, user: User): Promise<StoredResult[]> {
+  const snap = await getDocs(collection(db, PLAYERS, user.uid, EYE_TESTS));
+  const out: StoredResult[] = [];
+  snap.forEach((d) => {
+    const r = docToResult(d.id, d.data());
+    if (r) out.push(r);
+  });
+  return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+export async function setEyeTestNote(db: Firestore, user: User, id: string, note: string | null): Promise<void> {
+  await updateDoc(doc(db, PLAYERS, user.uid, EYE_TESTS, id), { note: note && note.trim() ? note.slice(0, 500) : null });
 }

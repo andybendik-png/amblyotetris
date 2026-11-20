@@ -57,5 +57,43 @@
         && request.resource.data.get('entitled', false) == resource.data.get('entitled', false)
         && (inTrial() || resource.data.get('entitled', false) == true);
       allow delete: if false;
+      // Eye-test results: one document per finished test. Always writable by the player
+      // (not tied to the game trial). Only the free-text note can change afterwards.
+      match /eyeTests/{testId} {
+        function validTest(d) {
+          return d.keys().hasOnly(['v', 'at', 'test', 'methodVersion', 'eye', 'mode', 'deviceType',
+                                   'cssPxPerMm', 'dpr', 'distanceMm', 'glasses', 'glassesCal',
+                                   'result', 'unit', 'floor', 'runDiff', 'trialCount', 'runs',
+                                   'note', 'createdAt'])
+            && d.keys().hasAll(['v', 'at', 'test', 'methodVersion', 'eye', 'mode', 'deviceType',
+                                'cssPxPerMm', 'dpr', 'distanceMm', 'glasses', 'result', 'unit',
+                                'trialCount', 'runs', 'createdAt'])
+            && d.v == 1
+            && d.at is string && d.at.size() <= 40
+            && d.test in ['acuity', 'contrast', 'stereo', 'worth4', 'balance']
+            && d.methodVersion is int && d.methodVersion >= 1
+            && d.eye in ['left', 'right', 'both']
+            && d.mode in ['quick', 'full']
+            && d.deviceType in ['phone', 'tablet', 'laptop', 'desktop']
+            && d.cssPxPerMm is number && d.dpr is number && d.distanceMm is number
+            && d.glasses is bool
+            && (!('glassesCal' in d) || d.glassesCal == null || d.glassesCal is map)
+            && (d.result is number || (d.result is string && d.result.size() <= 32))
+            && d.unit in ['logMAR', 'logCS', 'arcsec', 'category', 'ratio']
+            && (!('floor' in d) || d.floor == null || d.floor is number)
+            && (!('runDiff' in d) || d.runDiff == null || d.runDiff is number)
+            && d.trialCount is int && d.trialCount >= 0 && d.trialCount <= 160
+            && d.runs is list && d.runs.size() >= 1 && d.runs.size() <= 2
+            && (!('note' in d) || d.note == null || (d.note is string && d.note.size() <= 500))
+            && d.createdAt == request.time;
+        }
+        allow read: if isPlayer();
+        allow create: if isPlayer() && validTest(request.resource.data);
+        allow update: if isPlayer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note'])
+          && (request.resource.data.note == null
+              || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
+        allow delete: if false;
+      }
     }
     // ---- end Amblyotetris ----

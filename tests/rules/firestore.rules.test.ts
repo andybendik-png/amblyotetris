@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assertFails,
@@ -6,7 +6,9 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { Timestamp, doc, getDoc, serverTimestamp, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { Timestamp, addDoc, collection, doc, getDoc, serverTimestamp, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { EYE_TESTS, resultToDoc } from "../../src/lib/eyeTestsCloud";
+import { sampleResult } from "../../src/vision/fixtures";
 import { DEFAULT_PROFILE } from "../../src/game/adaptation";
 import { PLAYERS, profileToDoc } from "../../src/lib/cloud";
 
@@ -31,13 +33,16 @@ async function seedPlayer(uid: string, startedDaysAgo: number, extra: Record<str
 const player = (uid: string) => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore();
 
 beforeAll(async () => {
-  const hub = readFileSync("../hub/firestore.rules", "utf8");
   const staged = readFileSync("firestore.rules", "utf8");
-  // The staged file must keep every hub/quire rule line verbatim. Hub already carries a copy of the
-  // Amblyotetris block; that block is staged here (firebase/amblyotetris.rules.snippet), so it may differ.
-  const hubOwn = hub.replace(/\n[^\n]*---- Amblyotetris[\s\S]*?---- end Amblyotetris ----/, "");
-  expect(hubOwn).toContain("match /users/{userEmail}/{document=**}");
-  for (const line of hubOwn.split("\n").filter((l) => l.trim())) expect(staged).toContain(line);
+  // The hub repo sits next to this one on the owner's machine; elsewhere the hub check is skipped.
+  const hub = existsSync("../hub/firestore.rules") ? readFileSync("../hub/firestore.rules", "utf8") : null;
+  if (hub) {
+    // The staged file must keep every hub/quire rule line verbatim. Hub already carries a copy of the
+    // Amblyotetris block; that block is staged here (firebase/amblyotetris.rules.snippet), so it may differ.
+    const hubOwn = hub.replace(/\n[^\n]*---- Amblyotetris[\s\S]*?---- end Amblyotetris ----/, "");
+    expect(hubOwn).toContain("match /users/{userEmail}/{document=**}");
+    for (const line of hubOwn.split("\n").filter((l) => l.trim())) expect(staged).toContain(line);
+  }
   const block = staged.match(/ *\/\/ ---- Amblyotetris[\s\S]*?---- end Amblyotetris ----\n/)?.[0];
   expect(block).toBe(readFileSync("firebase/amblyotetris.rules.snippet", "utf8"));
   env = await initializeTestEnvironment({
@@ -129,6 +134,45 @@ describe("amblyotetrisPlayers", () => {
   it("players cannot delete their document", async () => {
     await seedPlayer("alice", 1);
     await assertFails(deleteDoc(doc(player("alice"), PLAYERS, "alice")));
+  });
+});
+
+describe("amblyotetrisPlayers/{uid}/eyeTests", () => {
+  const tests = (uid: string, as = uid) => collection(player(as), PLAYERS, uid, EYE_TESTS);
+  const result = () => ({ ...resultToDoc(sampleResult()), createdAt: serverTimestamp() });
+
+  it("a player saves and reads their own results, even without a player document", async () => {
+    const ref = await assertSucceeds(addDoc(tests("alice"), result()));
+    await assertSucceeds(getDoc(ref));
+  });
+
+  it("results save after the game trial has ended", async () => {
+    await seedPlayer("bob", 30);
+    await assertSucceeds(addDoc(tests("bob"), result()));
+  });
+
+  it("other users cannot read or write them", async () => {
+    const ref = await assertSucceeds(addDoc(tests("alice"), result()));
+    await assertFails(getDoc(doc(player("bob"), ref.path)));
+    await assertFails(addDoc(tests("alice", "bob"), result()));
+  });
+
+  it("rejects invalid results", async () => {
+    await assertFails(addDoc(tests("alice"), { ...result(), test: "flashcards" }));
+    await assertFails(addDoc(tests("alice"), { ...result(), extra: 1 }));
+    await assertFails(addDoc(tests("alice"), { ...result(), createdAt: daysAgo(1) }));
+    const run = sampleResult().runs[0];
+    await assertFails(addDoc(tests("alice"), { ...result(), runs: [run, run, run] }));
+    await assertFails(addDoc(tests("alice"), { ...result(), note: "x".repeat(501) }));
+  });
+
+  it("only the note can change, and nothing can be deleted", async () => {
+    const ref = await assertSucceeds(addDoc(tests("alice"), result()));
+    const mine = doc(player("alice"), ref.path);
+    await assertSucceeds(updateDoc(mine, { note: "after a long day" }));
+    await assertSucceeds(updateDoc(mine, { note: null }));
+    await assertFails(updateDoc(mine, { result: -0.3 }));
+    await assertFails(deleteDoc(mine));
   });
 });
 
