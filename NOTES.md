@@ -162,3 +162,5 @@ Pushes to `main` (and manual `workflow_dispatch`) run `.github/workflows/deploy.
 ```bash
 firebase deploy --only hosting:amblyotetris --project andrius-apps
 ```
+
+- 2026-11-27: Claude auto-merge (.github/workflows/claude-automerge.yml): any push to claude/** is merged into main (no-ff; NOTES/PROGRESS/*.md conflicts union-merged, code conflicts fail and leave main untouched), gated with install/test/build, pushed, then deploy.yml is dispatched. Deploy concurrency now queues instead of cancelling.
