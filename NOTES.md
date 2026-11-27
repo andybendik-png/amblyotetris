@@ -154,3 +154,11 @@ Until the rules are live, signed-in players see "Your saved progress could not b
   such accounts could only create their own `amblyotetrisPlayers/{uid}` trial doc.
 - The firebase-tools `lib/` modules used by the helpers are not a semver-stable public API (checked against 15.34.1).
 - This repo has no git remote, so nothing was pushed.
+
+## Auto-deploy (GitHub Actions, 2026-11-27)
+
+Pushes to `main` (and manual `workflow_dispatch`) run `.github/workflows/deploy.yml`: `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, then Firebase Hosting target `amblyotetris` on project `andrius-apps` (https://amblyotetris.web.app). Auth is the GitHub secret `FIREBASE_SERVICE_ACCOUNT_ANDRIUS_APPS` (service account `gha-firebase-hosting@andrius-apps.iam.gserviceaccount.com`, Firebase Hosting Admin + Service Account User). Firestore rules are not deployed by CI — they are shared with hub/quire, so a bad rules push from one repo would overwrite the others. Manual hosting deploy is still:
+
+```bash
+firebase deploy --only hosting:amblyotetris --project andrius-apps
+```
