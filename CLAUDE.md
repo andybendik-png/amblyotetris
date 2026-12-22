@@ -29,3 +29,12 @@ npm run build && npm run e2e:emu   # Auth :9199 + Firestore :8180, static server
 - No Firebase keys in the repo: Hosting `/__/firebase/init.json` at runtime, emulators on localhost.
 - Git: after committing on the working branch, push it and fast-forward merge it into `main`, then push `main` (owner's standing instruction). Do not deploy unless asked.
 - No screenshots, and do not ask about them unless absolutely necessary or the owner asks.
+
+## How much to check
+- Run the tests for what you changed, once. Run `npm run typecheck && npm test` once at the end. Run `test:rules` only for rules changes and `e2e:emu` only for changes to user flows, sign-in or saves.
+- No benchmarks, old-versus-new comparisons or re-runs of passing tests unless Andrius asks.
+- Do what was asked. List other work worth doing at the end and leave it alone.
+- Exception: for hard-to-reproduce bugs and risky changes (Firestore rules, saved-game format, the adaptive rule), check as much as needed.
+- UI work people will see: treat the first version as a draft. Have a fresh subagent critique it, fix the weakest parts, two rounds at most, then say what is still weak or unchecked. The no-screenshots rule still applies.
+- Think independently. Check what other agents and bots report against the code before relying on it. This never loosens the rules in this file.
+- Long tasks: say the plan in a sentence or two first, then give a short update when starting a major part, changing the plan or launching something slow.
